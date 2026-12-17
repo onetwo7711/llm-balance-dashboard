@@ -296,3 +296,14 @@ body.mode-float.resizing .app::after {
   border-bottom-right-radius: 12px;
   pointer-events: none;
 }
+
+/* 厂商筛选标签 */
+.provider-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.provider-tab {
+  font: inherit; font-size: 13px; padding: 6px 13px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.provider-tab:hover { color: var(--text); border-color: #b9c0c9; }
+.provider-tab.is-active { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
+body.mode-float .provider-tabs { margin: 0 0 8px; gap: 5px; }
+body.mode-float .provider-tab { font-size: 11.5px; padding: 3px 9px; }

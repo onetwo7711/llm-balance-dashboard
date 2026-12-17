@@ -78,7 +78,16 @@ const DEFAULTS = {
     apiKey: '',
     endpoint: 'https://api.deepseek.com/user/balance',
   },
+  moonshot: {
+    apiKey: '',
+    endpoint: 'https://api.moonshot.cn/v1/users/me/balance',
+  },
+  minimax: {
+    apiKey: '',
+    endpoint: 'https://api.minimax.cn/v1/admin/balance',
+  },
   refreshSeconds: 300,
+  view: { filter: 'all' },
 };
 
 const GLM_ENDPOINTS = [
@@ -107,11 +116,14 @@ function readConfig() {
   } catch {
     saved = {};
   }
-  return {
-    glm: { ...DEFAULTS.glm, ...(saved.glm || {}) },
-    deepseek: { ...DEFAULTS.deepseek, ...(saved.deepseek || {}) },
-    refreshSeconds: Number.isFinite(saved.refreshSeconds) ? saved.refreshSeconds : DEFAULTS.refreshSeconds,
-  };
+  const config = {};
+  for (const [id, def] of Object.entries(PROVIDERS)) {
+    config[id] = { ...def.defaults, ...(saved[id] || {}) };
+  }
+  config.refreshSeconds = Number.isFinite(saved.refreshSeconds) ? saved.refreshSeconds : DEFAULTS.refreshSeconds;
+  const filter = saved.view && saved.view.filter;
+  config.view = { filter: filter === 'all' || PROVIDERS[filter] ? filter : 'all' };
+  return config;
 }
 
 function writeConfig(config) {
@@ -136,20 +148,24 @@ function isValidUrl(value) {
 }
 
 function publicConfig(config) {
+  const providers = {};
+  for (const [id, def] of Object.entries(PROVIDERS)) {
+    const cfg = config[id] || def.defaults;
+    const values = {};
+    for (const field of def.fields) values[field.key] = cfg[field.key] ?? '';
+    providers[id] = {
+      name: def.name,
+      configured: Boolean(cfg.apiKey),
+      masked: maskKey(cfg.apiKey),
+      keyHint: def.keyHint || '',
+      fields: def.fields,
+      values,
+    };
+  }
   return {
-    glm: {
-      configured: Boolean(config.glm.apiKey),
-      masked: maskKey(config.glm.apiKey),
-      baseUrl: config.glm.baseUrl,
-      customEndpoint: config.glm.customEndpoint,
-      currency: config.glm.currency,
-    },
-    deepseek: {
-      configured: Boolean(config.deepseek.apiKey),
-      masked: maskKey(config.deepseek.apiKey),
-      endpoint: config.deepseek.endpoint,
-    },
+    providers,
     refreshSeconds: config.refreshSeconds,
+    view: { filter: (config.view && config.view.filter) || 'all' },
     server: { host: HOST, port: PORT, lanAddresses: HOST === '0.0.0.0' ? lanAddresses() : [] },
   };
 }
@@ -413,15 +429,100 @@ async function queryDeepSeek(cfg) {
 
 // ---------------------------------------------------------------- 余额汇总
 
-const PLATFORM_NAMES = { glm: '智谱GLM', deepseek: 'DeepSeek' };
+// ---------------------------------------------------------------- 平台注册表
 
-async function buildItem(platform, cfg, queryFn, fallbackCurrency) {
+async function queryMoonshot(cfg) {
+  if (!cfg.apiKey) throw new ApiError('NOT_CONFIGURED');
+  const url = cfg.endpoint || DEFAULTS.moonshot.endpoint;
+  const response = await requestJson(url, { Authorization: `Bearer ${cfg.apiKey}` });
+  if (!response.ok) throw httpError(response.status, response.raw);
+  const data = response.data || {};
+  if (data.code !== undefined && Number(data.code) !== 0) {
+    throw new ApiError('UNKNOWN', `接口返回错误码${data.code}${data.message ? `：${data.message}` : ''}`);
+  }
+  const info = data.data || {};
+  const balance = numericValue(info.available_balance);
+  if (balance === null) throw new ApiError('NO_BALANCE');
+  const breakdown = [];
+  for (const [label, key] of [['现金余额', 'cash_balance'], ['代金券余额', 'voucher_balance']]) {
+    const value = numericValue(info[key]);
+    if (value !== null) breakdown.push({ label, value });
+  }
+  return { balance, currency: 'CNY', breakdown, available: Number(balance) > 0, source: 'Kimi余额接口' };
+}
+
+async function queryMinimax(cfg) {
+  if (!cfg.apiKey) throw new ApiError('NOT_CONFIGURED');
+  const url = cfg.endpoint || DEFAULTS.minimax.endpoint;
+  const response = await requestJson(url, { Authorization: `Bearer ${cfg.apiKey}` });
+  if (!response.ok) throw httpError(response.status, response.raw);
+  const data = response.data || {};
+  if (data.error) throw new ApiError('UNKNOWN', JSON.stringify(data.error).slice(0, 200));
+  const balance = numericValue(data.available_amount);
+  if (balance === null) throw new ApiError('NO_BALANCE');
+  const breakdown = [];
+  for (const [label, key] of [['现金余额', 'cash_balance'], ['代金券余额', 'voucher_balance'], ['透支额度', 'overdraft_limit'], ['欠款', 'owed_amount']]) {
+    const value = numericValue(data[key]);
+    if (value !== null) breakdown.push({ label, value });
+  }
+  const currency = /^(CNY|USD)$/i.test(data.currency || '') ? data.currency.toUpperCase() : 'CNY';
+  return { balance, currency, breakdown, available: Number(balance) > 0, source: 'MiniMax Admin余额接口' };
+}
+
+// 新增厂商只需在此登记一条记录：名称、默认值、设置字段与查询函数
+const PROVIDERS = {
+  glm: {
+    name: '智谱GLM',
+    keyHint: '在标准API Key页面创建；Coding Plan套餐密钥不能查询余额。',
+    defaults: DEFAULTS.glm,
+    fields: [
+      { key: 'currency', label: '余额币种', type: 'select', options: [['CNY', 'CNY·人民币'], ['USD', 'USD·美元']] },
+      { key: 'baseUrl', label: '接口基础地址', type: 'url', placeholder: 'https://open.bigmodel.cn', required: true, advanced: true },
+      { key: 'customEndpoint', label: '自定义余额接口地址', type: 'url', placeholder: '留空则依次尝试内置接口', advanced: true },
+    ],
+    query: queryGlim,
+    fallbackCurrency: (cfg) => cfg.currency || 'CNY',
+  },
+  deepseek: {
+    name: 'DeepSeek',
+    keyHint: '在平台控制台的API Keys页面创建。',
+    defaults: DEFAULTS.deepseek,
+    fields: [
+      { key: 'endpoint', label: '余额接口地址', type: 'url', placeholder: 'https://api.deepseek.com/user/balance', required: true },
+    ],
+    query: queryDeepSeek,
+    fallbackCurrency: () => 'CNY',
+  },
+  moonshot: {
+    name: 'Kimi',
+    keyHint: '在Kimi开放平台的API Keys页面创建；国内站与国际站密钥互不通用。',
+    defaults: DEFAULTS.moonshot,
+    fields: [
+      { key: 'endpoint', label: '余额接口地址', type: 'url', placeholder: 'https://api.moonshot.cn/v1/users/me/balance', required: true },
+    ],
+    query: queryMoonshot,
+    fallbackCurrency: () => 'CNY',
+  },
+  minimax: {
+    name: 'MiniMax',
+    keyHint: '需使用Admin Key而非推理Key，且Admin API处于Beta定向开放，需联系销售开通。',
+    defaults: DEFAULTS.minimax,
+    fields: [
+      { key: 'endpoint', label: '余额接口地址', type: 'url', placeholder: 'https://api.minimax.cn/v1/admin/balance', required: true },
+    ],
+    query: queryMinimax,
+    fallbackCurrency: () => 'CNY',
+  },
+};
+
+async function buildItem(platform, def, cfg) {
   const started = Date.now();
+  const fallbackCurrency = def.fallbackCurrency(cfg);
   try {
-    const result = await queryFn(cfg);
+    const result = await def.query(cfg);
     return {
       platform,
-      name: PLATFORM_NAMES[platform],
+      name: def.name,
       ok: true,
       balance: result.balance,
       currency: result.currency || fallbackCurrency,
@@ -435,7 +536,7 @@ async function buildItem(platform, cfg, queryFn, fallbackCurrency) {
   } catch (err) {
     return {
       platform,
-      name: PLATFORM_NAMES[platform],
+      name: def.name,
       ok: false,
       balance: null,
       currency: fallbackCurrency,
@@ -450,10 +551,8 @@ async function buildItem(platform, cfg, queryFn, fallbackCurrency) {
 }
 
 async function getBalances(config, only) {
-  const jobs = [];
-  if (!only || only === 'glm') jobs.push(buildItem('glm', config.glm, queryGlim, config.glm.currency || 'CNY'));
-  if (!only || only === 'deepseek') jobs.push(buildItem('deepseek', config.deepseek, queryDeepSeek, 'CNY'));
-  const items = await Promise.all(jobs);
+  const ids = Object.keys(PROVIDERS).filter((id) => !only || only === id);
+  const items = await Promise.all(ids.map((id) => buildItem(id, PROVIDERS[id], config[id])));
   return { serverTime: new Date().toISOString(), items };
 }
 
@@ -513,31 +612,33 @@ function applyConfigPatch(config, patch) {
     target.apiKey = String(value).trim();
   };
 
-  if (patch.glm && typeof patch.glm === 'object') {
-    setKey(next.glm, patch.glm.apiKey);
-    if (patch.glm.currency !== undefined) {
-      const c = String(patch.glm.currency).toUpperCase();
-      if (!['CNY', 'USD'].includes(c)) throw new ApiError('CONFIG', '币种只支持CNY或USD');
-      next.glm.currency = c;
-    }
-    if (patch.glm.baseUrl !== undefined) {
-      const text = String(patch.glm.baseUrl).trim();
-      if (!isValidUrl(text)) throw new ApiError('CONFIG', '智谱接口基础地址不是合法的http或https地址');
-      next.glm.baseUrl = text.replace(/\/+$/, '');
-    }
-    if (patch.glm.customEndpoint !== undefined) {
-      const text = String(patch.glm.customEndpoint).trim();
-      if (text && !isValidUrl(text)) throw new ApiError('CONFIG', '智谱自定义接口地址不是合法的http或https地址');
-      next.glm.customEndpoint = text;
+  for (const [id, def] of Object.entries(PROVIDERS)) {
+    const part = patch[id];
+    if (!part || typeof part !== 'object') continue;
+    const target = next[id];
+    setKey(target, part.apiKey);
+    for (const field of def.fields) {
+      if (part[field.key] === undefined) continue;
+      const text = String(part[field.key]).trim();
+      if (field.type === 'url') {
+        if (text ? !isValidUrl(text) : field.required) {
+          throw new ApiError('CONFIG', `${def.name}的${field.label}不是合法的http或https地址`);
+        }
+        target[field.key] = text ? text.replace(/\/+$/, '') : def.defaults[field.key];
+      } else if (field.type === 'select') {
+        if (!field.options.some(([value]) => value === text)) {
+          throw new ApiError('CONFIG', `${def.name}的${field.label}取值不合法`);
+        }
+        target[field.key] = text;
+      } else {
+        target[field.key] = text;
+      }
     }
   }
-  if (patch.deepseek && typeof patch.deepseek === 'object') {
-    setKey(next.deepseek, patch.deepseek.apiKey);
-    if (patch.deepseek.endpoint !== undefined) {
-      const text = String(patch.deepseek.endpoint).trim();
-      if (!isValidUrl(text)) throw new ApiError('CONFIG', 'DeepSeek接口地址不是合法的http或https地址');
-      next.deepseek.endpoint = text;
-    }
+  if (patch.view && patch.view.filter !== undefined) {
+    const filter = String(patch.view.filter);
+    if (filter !== 'all' && !PROVIDERS[filter]) throw new ApiError('CONFIG', '筛选的厂商不存在');
+    next.view = { filter };
   }
   if (patch.refreshSeconds !== undefined) {
     const seconds = Number(patch.refreshSeconds);
@@ -569,7 +670,8 @@ function createRequestHandler() {
       return;
     }
     if (pathname === '/api/balance' && req.method === 'GET') {
-      const only = ['glm', 'deepseek'].includes(url.searchParams.get('only')) ? url.searchParams.get('only') : null;
+      const onlyParam = url.searchParams.get('only');
+      const only = PROVIDERS[onlyParam] ? onlyParam : null;
       sendJson(res, 200, await getBalances(readConfig(), only));
       return;
     }

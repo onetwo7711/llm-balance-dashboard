@@ -58,52 +58,7 @@
       <button id="closeSettingsBtn" class="icon-btn" type="button" aria-label="关闭设置">×</button>
     </div>
 
-    <div class="form-grid">
-      <fieldset class="field-group">
-        <legend>智谱GLM</legend>
-        <label for="glmKey">API密钥</label>
-        <div class="input-row">
-          <input id="glmKey" type="password" autocomplete="off" spellcheck="false" placeholder="请输入API密钥">
-          <button class="btn btn-tiny" type="button" data-clear="glm">清除</button>
-        </div>
-        <p class="field-hint" id="glmKeyHint">密钥仅保存在本机，留空表示不修改。</p>
-
-        <label for="glmCurrency">余额币种</label>
-        <select id="glmCurrency">
-          <option value="CNY">CNY·人民币</option>
-          <option value="USD">USD·美元</option>
-        </select>
-        <p class="field-hint">智谱国内站余额按人民币计，国际站可切换为美元。</p>
-
-        <details class="advanced">
-          <summary>高级选项</summary>
-          <label for="glmBaseUrl">接口基础地址</label>
-          <input id="glmBaseUrl" type="url" spellcheck="false" placeholder="https://open.bigmodel.cn">
-          <label for="glmCustomEndpoint">自定义余额接口地址</label>
-          <input id="glmCustomEndpoint" type="url" spellcheck="false" placeholder="留空则依次尝试内置接口">
-          <p class="field-hint">智谱未公开余额API，本工具内置控制台使用的账户接口并自动回退。若接口变更，可在此填写返回balance字段的完整地址。</p>
-        </details>
-      </fieldset>
-
-      <fieldset class="field-group">
-        <legend>DeepSeek</legend>
-        <label for="dsKey">API密钥</label>
-        <div class="input-row">
-          <input id="dsKey" type="password" autocomplete="off" spellcheck="false" placeholder="请输入API密钥">
-          <button class="btn btn-tiny" type="button" data-clear="deepseek">清除</button>
-        </div>
-        <p class="field-hint" id="dsKeyHint">密钥仅保存在本机，留空表示不修改。</p>
-
-        <label for="dsEndpoint">余额接口地址</label>
-        <input id="dsEndpoint" type="url" spellcheck="false" placeholder="https://api.deepseek.com/user/balance">
-        <p class="field-hint">官方接口为https://api.deepseek.com/user/balance，币种由接口返回值自动识别（CNY或USD）。</p>
-
-        <details class="advanced">
-          <summary>说明</summary>
-          <p class="field-hint">官方余额接口返回总余额、赠金余额与充值余额。余额不足时平台会拒绝调用，看板会同步给出提示。</p>
-        </details>
-      </fieldset>
-    </div>
+    <div class="form-grid" id="providerForms"></div>
 
     <div class="form-footer">
       <div class="refresh-field">
@@ -122,6 +77,8 @@
       </div>
     </div>
   </section>
+
+  <div id="providerTabs" class="provider-tabs" role="tablist" aria-label="选择展示的厂商"></div>
 
   <main>
     <div id="cards" class="cards" aria-live="polite"></div>

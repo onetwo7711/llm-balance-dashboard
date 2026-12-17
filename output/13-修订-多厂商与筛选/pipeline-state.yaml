@@ -1,0 +1,30 @@
+schema_version: 1
+request_id: C7A2F318-4E60-4B9D-8F27-6D3B15E9A4C0
+created_at: 2026-12-17T16:40:00+08:00
+updated_at: 2026-12-17T18:00:00+08:00
+entry_type: full_pipeline
+stage_chain: [1, 2, 3]
+revision_of: 12-修订-修复关闭主窗口后无法唤回
+revision_reason: 支持多厂商（新增Kimi与MiniMax）并提供厂商筛选，可只看某一家或看全部
+output_docx_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/API账户余额看板使用说明.docx
+output_docx_user_specified: false
+current_stage: completed
+stages:
+  stage_0: {status: completed, completed_at: 2026-12-17T16:40:00+08:00, decision: full_pipeline}
+  stage_1: {status: completed, completed_at: 2026-12-17T17:50:00+08:00, output_path: stage1/final_draft.md, genre: general, expert_used: general-writer, route_tag: general_writing, changes: 8}
+  stage_2: {status: completed, completed_at: 2026-12-17T17:52:00+08:00, route: html, html_sub: template, output_path: stage2/formatted-API账户余额看板使用说明.html, output_format: html, skills_invoked: [design-token, doc-typeset, html-review], fallback: false, html_chars: 11365, table_count: 4, heading_count: 10}
+  stage_3: {status: completed, at: 2026-12-17T17:58:00+08:00, executor: doc-converter, input_format: html, output_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/API账户余额看板使用说明.docx, skill_used: [html-to-doc], present_files_opened: false, docx_bytes: 20711}
+consistency_check: {output_files_exist: pass, stage_chain_complete: pass, last_checked_at: 2026-12-17T17:59:00+08:00, errors: [], docx_content_keys: pass, italic_tags: 0, text_colors: ["000000"], table_count: 4, unit_tests: 7, structure_checks: 16, render_verification: "未执行：Edge无头进程崩溃于Crashpad权限"}
+code_changes:
+  - {file: server.js, change: 新增PROVIDERS注册表驱动，readConfig/publicConfig/applyConfigPatch/getBalances全部动态化，新增queryMoonshot与queryMinimax，新增view.filter配置}
+  - {file: public/index.html, change: 设置面板与筛选标签改为容器，由脚本渲染}
+  - {file: public/app.js, change: 新增providerIds/visibleIds/providerName与renderTabs/renderSettingsForm/setFilter，表单读写动态化，事件委托覆盖筛选与清除}
+  - {file: public/styles.css, change: 新增厂商筛选标签样式与悬浮窗适配}
+  - {file: desktop/main.js, change: 新增view:filter广播，使主窗口与悬浮窗筛选同步}
+  - {file: desktop/preload.js, change: 暴露notifyFilter与onFilter}
+artifact_changes:
+  - {file: desktop/dist/API账户余额看板.app, change: 重新组装并刷新全部资源}
+  - {file: desktop/dist/API账户余额看板-1.0.0-arm64.zip, change: 重新打包}
+  - {file: desktop/dist/API账户余额看板-1.0.0-arm64.dmg, change: 重新生成}
+publish:
+  - {remote: "https://github.com/onetwo7711/api-balance-dashboard.git", branch: main, note: "凭据存于系统钥匙串，代理走仓库级127.0.0.1:7897"}

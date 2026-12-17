@@ -6,11 +6,12 @@ const MODE = PAGE_PARAMS.get('mode') === 'float' ? 'float' : 'window';
 const INITIAL_FLOAT_ALPHA = Math.min(1, Math.max(0.3, Number(PAGE_PARAMS.get('opacity')) || 0.95));
 const IS_DESKTOP = Boolean(window.desktopAPI && window.desktopAPI.isDesktop);
 if (MODE === 'float') document.body.classList.add('mode-float');
-const PLATFORMS = ['glm', 'deepseek'];
+const DEFAULT_PLATFORMS = ['glm', 'deepseek'];
 const REFRESH_LABELS = { 0: '已关闭', 60: '每1分钟', 300: '每5分钟', 900: '每15分钟', 1800: '每30分钟' };
 
 const state = {
   config: null,
+  filter: 'all',
   items: {},
   lastGood: loadCache(),
   loading: false,
@@ -21,6 +22,20 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+
+function providerIds() {
+  return state.config && state.config.providers ? Object.keys(state.config.providers) : DEFAULT_PLATFORMS;
+}
+
+function visibleIds() {
+  const ids = providerIds();
+  return state.filter && state.filter !== 'all' && ids.includes(state.filter) ? [state.filter] : ids;
+}
+
+function providerName(id) {
+  const def = state.config && state.config.providers ? state.config.providers[id] : null;
+  return def ? def.name : id;
+}
 
 function loadCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; }
@@ -141,7 +156,7 @@ function cardHtml(platform) {
   }
   const staleHtml = stale && !failed ? `<div class="stale">尚未完成本次查询，显示上次成功数据。</div>` : '';
 
-  const platformName = platform === 'glm' ? '智谱GLM' : 'DeepSeek';
+  const platformName = providerName(platform);
   const refreshSpin = state.loadingPlatform === platform ? ' spinning' : '';
   const refreshDisabled = state.loadingPlatform ? ' disabled' : '';
   return `<article class="card" aria-label="${esc(platformName + '余额')}">
@@ -162,23 +177,25 @@ function cardHtml(platform) {
 }
 
 function renderCards() {
-  $('cards').innerHTML = PLATFORMS.map(cardHtml).join('');
+  $('cards').innerHTML = visibleIds().map(cardHtml).join('');
 }
 
 function renderStatus() {
-  const items = PLATFORMS.map((p) => state.items[p]).filter(Boolean);
-  const done = items.length === 2;
+  const ids = visibleIds();
+  const items = ids.map((p) => state.items[p]).filter(Boolean);
+  const done = items.length === ids.length;
   const okCount = items.filter((i) => i.ok).length;
   const badCount = items.filter((i) => !i.ok).length;
+  const scope = state.filter === 'all' ? `全部${ids.length}个平台` : `${providerName(state.filter)}`;
   let dotClass = 'dot-idle';
   let text = '正在载入配置…';
 
-  if (state.loading) { dotClass = 'dot-loading'; text = '正在查询两个平台…'; }
+  if (state.loading) { dotClass = 'dot-loading'; text = `正在查询${scope}…`; }
   else if (done && badCount === 0) {
     dotClass = items.every((i) => i.available !== false) ? 'dot-ok' : 'dot-mixed';
-    text = `两个平台均查询成功·${formatTime(state.lastRefreshAt)}`;
+    text = `${scope}均查询成功·${formatTime(state.lastRefreshAt)}`;
   } else if (done && okCount > 0) { dotClass = 'dot-mixed'; text = `${badCount}个平台查询失败，${okCount}个平台正常`; }
-  else if (done) { dotClass = 'dot-bad'; text = '两个平台均查询失败，请查看卡片中的错误提示'; }
+  else if (done) { dotClass = 'dot-bad'; text = `${scope}均查询失败，请查看卡片中的错误提示`; }
   else if (state.config) { text = '点击「刷新余额」获取最新余额'; }
 
   $('globalDot').className = `dot ${dotClass}`;
@@ -235,7 +252,7 @@ async function refreshAll() {
     state.lastRefreshAt = data.serverTime;
   } catch (err) {
     const message = err && err.message ? err.message : '未知错误';
-    for (const p of PLATFORMS) {
+    for (const p of providerIds()) {
       state.items[p] = {
         platform: p, ok: false, balance: null, currency: 'CNY', breakdown: [],
         updatedAt: null, source: '', latencyMs: 0,
@@ -252,7 +269,7 @@ async function refreshAll() {
 
 /** 只刷新单个平台，不影响另一个平台的卡片与整体状态。 */
 async function refreshPlatform(platform) {
-  if (!PLATFORMS.includes(platform) || state.loadingPlatform || state.loading) return;
+  if (!providerIds().includes(platform) || state.loadingPlatform || state.loading) return;
   state.loadingPlatform = platform;
   renderAll();
   try {
@@ -285,17 +302,77 @@ async function refreshPlatform(platform) {
 
 // ---------------------------------------------------------------- 设置表单
 
+// ---------------------------------------------------------------- 厂商标签与设置表单
+
+function renderTabs() {
+  const box = $('providerTabs');
+  if (!box || !state.config) return;
+  const tabs = [{ id: 'all', name: '全部' }].concat(providerIds().map((id) => ({ id, name: providerName(id) })));
+  box.innerHTML = tabs.map((tab) => {
+    const active = state.filter === tab.id;
+    return `<button class="provider-tab${active ? ' is-active' : ''}" type="button" role="tab" aria-selected="${active}" data-filter="${esc(tab.id)}">${esc(tab.name)}</button>`;
+  }).join('');
+}
+
+/** 切换展示范围：立即生效、写入配置记忆，并通知其他窗口（悬浮窗同步）。 */
+function setFilter(filter, options) {
+  const persist = !options || options.persist !== false;
+  const broadcast = !options || options.broadcast !== false;
+  const next = filter === 'all' || providerIds().includes(filter) ? filter : 'all';
+  state.filter = next;
+  renderTabs();
+  renderAll();
+  if (persist) {
+    api('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ view: { filter: next } }),
+    }).then((result) => { state.config = result.config; }).catch(() => { /* 记忆失败不影响当前展示 */ });
+  }
+  if (broadcast && window.desktopAPI && window.desktopAPI.notifyFilter) window.desktopAPI.notifyFilter(next);
+}
+
+function fieldHtml(id, field) {
+  const inputId = `f-${id}-${field.key}`;
+  const label = `<label for="${inputId}">${esc(field.label)}</label>`;
+  if (field.type === 'select') {
+    return `${label}<select id="${inputId}">${field.options.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join('')}</select>`;
+  }
+  return `${label}<input id="${inputId}" type="url" spellcheck="false" placeholder="${esc(field.placeholder || '')}">`;
+}
+
+function renderSettingsForm() {
+  const box = $('providerForms');
+  if (!box || !state.config) return;
+  box.innerHTML = Object.entries(state.config.providers).map(([id, provider]) => {
+    const normal = provider.fields.filter((f) => !f.advanced);
+    const advanced = provider.fields.filter((f) => f.advanced);
+    return `<fieldset class="field-group">
+      <legend>${esc(provider.name)}</legend>
+      <label for="key-${esc(id)}">API密钥</label>
+      <div class="input-row">
+        <input id="key-${esc(id)}" type="password" autocomplete="off" spellcheck="false" placeholder="请输入API密钥">
+        <button class="btn btn-tiny" type="button" data-clear="${esc(id)}">清除</button>
+      </div>
+      <p class="field-hint">${esc(provider.keyHint || '密钥仅保存在本机，留空表示不修改。')}</p>
+      ${normal.map((f) => fieldHtml(id, f)).join('')}
+      ${advanced.length ? `<details class="advanced"><summary>高级选项</summary>${advanced.map((f) => fieldHtml(id, f)).join('')}</details>` : ''}
+    </fieldset>`;
+  }).join('');
+}
+
 function fillForm(cfg) {
-  const hint = (input, configured, masked) => {
-    input.value = '';
-    input.placeholder = configured ? `已配置（尾号${masked.slice(-4)}），留空表示不修改` : '请输入API密钥';
-  };
-  hint($('glmKey'), cfg.glm.configured, cfg.glm.masked);
-  hint($('dsKey'), cfg.deepseek.configured, cfg.deepseek.masked);
-  $('glmCurrency').value = cfg.glm.currency || 'CNY';
-  $('glmBaseUrl').value = cfg.glm.baseUrl || '';
-  $('glmCustomEndpoint').value = cfg.glm.customEndpoint || '';
-  $('dsEndpoint').value = cfg.deepseek.endpoint || '';
+  for (const [id, provider] of Object.entries(cfg.providers)) {
+    const key = $(`key-${id}`);
+    if (key) {
+      key.value = '';
+      key.placeholder = provider.configured ? `已配置（尾号${provider.masked.slice(-4)}），留空表示不修改` : '请输入API密钥';
+    }
+    for (const field of provider.fields) {
+      const el = $(`f-${id}-${field.key}`);
+      if (el) el.value = provider.values[field.key] ?? '';
+    }
+  }
   $('refreshSeconds').value = String(cfg.refreshSeconds);
 
   const lan = cfg.server && cfg.server.lanAddresses && cfg.server.lanAddresses[0];
@@ -311,21 +388,20 @@ function togglePanel(open) {
 }
 
 function collectPayload() {
-  const payload = {
-    glm: {
-      currency: $('glmCurrency').value,
-      baseUrl: $('glmBaseUrl').value.trim() || 'https://open.bigmodel.cn',
-      customEndpoint: $('glmCustomEndpoint').value.trim(),
-    },
-    deepseek: {
-      endpoint: $('dsEndpoint').value.trim() || 'https://api.deepseek.com/user/balance',
-    },
-    refreshSeconds: Number($('refreshSeconds').value),
-  };
-  const glmKey = $('glmKey').value.trim();
-  const dsKey = $('dsKey').value.trim();
-  if (glmKey) payload.glm.apiKey = glmKey;
-  if (dsKey) payload.deepseek.apiKey = dsKey;
+  const payload = { refreshSeconds: Number($('refreshSeconds').value) };
+  for (const [id, provider] of Object.entries(state.config.providers)) {
+    const part = {};
+    for (const field of provider.fields) {
+      const el = $(`f-${id}-${field.key}`);
+      if (!el) continue;
+      const text = el.value.trim();
+      if (field.required && !text) continue; // 必填项留空表示沿用原值
+      part[field.key] = text;
+    }
+    const key = $(`key-${id}`);
+    if (key && key.value.trim()) part.apiKey = key.value.trim();
+    payload[id] = part;
+  }
   return payload;
 }
 
@@ -340,8 +416,6 @@ async function saveConfig() {
     });
     state.config = result.config;
     fillForm(state.config);
-    $('glmKey').value = '';
-    $('dsKey').value = '';
     togglePanel(false);
     showToast('设置已保存，正在重新查询余额');
     await refreshAll();
@@ -353,7 +427,7 @@ async function saveConfig() {
 }
 
 async function clearKey(platform) {
-  const name = platform === 'glm' ? '智谱GLM' : 'DeepSeek';
+  const name = providerName(platform);
   try {
     const result = await api('/api/config', {
       method: 'POST',
@@ -362,14 +436,16 @@ async function clearKey(platform) {
     });
     state.config = result.config;
     state.items[platform] = {
-      platform, ok: false, balance: null, currency: 'CNY', breakdown: [], updatedAt: null,
+      platform, name, ok: false, balance: null, currency: 'CNY', breakdown: [], updatedAt: null,
       source: '', latencyMs: 0,
       error: { code: 'NOT_CONFIGURED', message: '尚未配置API密钥', hint: `请在「设置」中填写${name}的API密钥后刷新。`, detail: '' },
     };
-    const keyInput = platform === 'glm' ? $('glmKey') : $('dsKey');
-    const part = platform === 'glm' ? state.config.glm : state.config.deepseek;
-    keyInput.value = '';
-    keyInput.placeholder = part.configured ? `已配置（尾号${part.masked.slice(-4)}），留空表示不修改` : '请输入API密钥';
+    const keyInput = $(`key-${platform}`);
+    const part = state.config.providers[platform];
+    if (keyInput && part) {
+      keyInput.value = '';
+      keyInput.placeholder = part.configured ? `已配置（尾号${part.masked.slice(-4)}），留空表示不修改` : '请输入API密钥';
+    }
     renderAll();
     showToast(`${name}的API密钥已清除`);
   } catch (err) {
@@ -470,12 +546,13 @@ function bindEvents() {
   $('closeSettingsBtn').addEventListener('click', () => togglePanel(false));
   $('cancelBtn').addEventListener('click', () => togglePanel(false));
   $('saveBtn').addEventListener('click', () => saveConfig());
-  document.querySelectorAll('[data-clear]').forEach((btn) => {
-    btn.addEventListener('click', () => clearKey(btn.dataset.clear));
-  });
   document.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-refresh]');
-    if (btn) refreshPlatform(btn.dataset.refresh);
+    const refreshBtn = event.target.closest('[data-refresh]');
+    if (refreshBtn) refreshPlatform(refreshBtn.dataset.refresh);
+    const clearBtn = event.target.closest('[data-clear]');
+    if (clearBtn) clearKey(clearBtn.dataset.clear);
+    const filterBtn = event.target.closest('[data-filter]');
+    if (filterBtn) setFilter(filterBtn.dataset.filter);
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.nextAt && Date.now() >= state.nextAt && !state.loading) refreshAll();
@@ -488,10 +565,16 @@ function bindEvents() {
   initFloatState();
   initDesktopButtons();
   initDesktopHints();
+  if (IS_DESKTOP && window.desktopAPI && window.desktopAPI.onFilter) {
+    window.desktopAPI.onFilter((filter) => setFilter(filter, { persist: false, broadcast: false }));
+  }
   renderAll();
   setInterval(updateCountdown, 1000);
   try {
     state.config = await api('/api/config');
+    state.filter = (state.config.view && state.config.view.filter) || 'all';
+    renderSettingsForm();
+    renderTabs();
     fillForm(state.config);
     resetAutoTimer();
     await refreshAll();

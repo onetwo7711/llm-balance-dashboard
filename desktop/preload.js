@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   openSolo: () => ipcRenderer.invoke('float:open-solo'),
   onFloatState: (cb) => ipcRenderer.on('float:state', (_event, value) => cb(value)),
   onFloatOpacity: (cb) => ipcRenderer.on('float:opacity', (_event, value) => cb(value)),
+  notifyFilter: (filter) => ipcRenderer.send('view:filter', filter),
+  onFilter: (cb) => ipcRenderer.on('view:filter', (_event, filter) => cb(filter)),
   retry: () => ipcRenderer.invoke('app:retry'),
   quit: () => ipcRenderer.invoke('app:quit'),
 });
