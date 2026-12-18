@@ -1,0 +1,27 @@
+schema_version: 1
+request_id: D4C7B209-5E18-4A63-8F52-9B7E30C6A1D8
+created_at: 2026-12-18T13:13:00+08:00
+updated_at: 2026-12-18T13:32:00+08:00
+entry_type: full_pipeline
+stage_chain: [1, 2, 3]
+revision_of: 15-修订-卡片自适应排版
+revision_reason: 更换应用图标为货币符号方案，并修正应用包未装入自定义图标的缺陷
+output_docx_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/API账户余额看板使用说明.docx
+output_docx_user_specified: false
+current_stage: completed
+stages:
+  stage_0: {status: completed, completed_at: 2026-12-18T13:13:00+08:00, decision: full_pipeline}
+  stage_1: {status: completed, completed_at: 2026-12-18T13:30:00+08:00, output_path: stage1/final_draft.md, genre: general, expert_used: general-writer, route_tag: general_writing, changes: 1}
+  stage_2: {status: completed, completed_at: 2026-12-18T13:31:00+08:00, route: html, html_sub: template, output_path: stage2/formatted-API账户余额看板使用说明.html, output_format: html, skills_invoked: [design-token, doc-typeset, html-review], fallback: false, table_count: 4, heading_count: 10}
+  stage_3: {status: completed, at: 2026-12-18T13:31:00+08:00, executor: doc-converter, input_format: html, output_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/API账户余额看板使用说明.docx, skill_used: [html-to-doc], present_files_opened: false}
+consistency_check: {output_files_exist: pass, stage_chain_complete: pass, last_checked_at: 2026-12-18T13:32:00+08:00, errors: [], italic_tags: 0, text_colors: ["000000"], table_count: 4, icon_in_app_matches_source: true}
+code_changes:
+  - {file: desktop/scripts/make-icon.py, change: 折线趋势改为人民币符号笔画＋右下绿点，坐标按1024画布}
+  - {file: desktop/build/icon.png, change: 重新生成1024×1024源图}
+  - {file: desktop/build/icon.icns, change: 重新合成macOS图标}
+artifact_changes:
+  - {file: desktop/dist/API账户余额看板.app, change: 覆盖Contents/Resources/electron.icns与icon.icns并放入icon.png}
+  - {file: desktop/dist/API账户余额看板-1.0.0-arm64.zip, change: 重新打包}
+  - {file: desktop/dist/API账户余额看板-1.0.0-arm64.dmg, change: 重新生成}
+publish:
+  - {remote: "https://github.com/onetwo7711/api-balance-dashboard.git", branch: main, note: "凭据存于系统钥匙串，代理走仓库级127.0.0.1:7897"}

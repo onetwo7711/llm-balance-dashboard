@@ -6,7 +6,7 @@
   desktop/build/icon.png    1024×1024 源图，供Linux与Windows打包使用
   desktop/build/icon.icns   macOS图标，由iconutil从iconset合成
 
-图形与网页界面保持一致：近黑色圆角方块（#1a1a1a）＋白色上升折线（余额趋势）＋绿色端点（状态正常）。
+图形与网页界面保持一致：近黑色圆角方块（#1a1a1a）＋白色人民币符号（余额）＋绿色端点（状态正常）。
 用法：python3 desktop/scripts/make-icon.py
 """
 
@@ -25,10 +25,17 @@ LINE = (255, 255, 255)
 ACCENT = (23, 134, 74)
 CORNER_RADIUS = 224
 
-# 折线节点（画布坐标），自左下向右上，表示余额上升
-POLYLINE = [(286, 672), (438, 522), (552, 592), (742, 372)]
-STROKE_RADIUS = 30
-DOT_RADIUS = 64
+# 人民币符号笔画（画布坐标）：V形两笔＋竖线＋两道横线
+STROKES = [
+    (376, 276, 512, 492),
+    (648, 276, 512, 492),
+    (512, 492, 512, 784),
+    (372, 580, 652, 580),
+    (372, 668, 652, 668),
+]
+STROKE_RADIUS = 22
+DOT_CENTER = (752, 776)
+DOT_RADIUS = 52
 
 
 # ---------------------------------------------------------------- 几何工具
@@ -70,8 +77,7 @@ def blend(buf, index, rgb, alpha):
 def render():
     buf = bytearray(SIZE * SIZE * 4)
     half = SIZE / 2.0
-    segments = [(POLYLINE[i], POLYLINE[i + 1]) for i in range(len(POLYLINE) - 1)]
-    dot_x, dot_y = POLYLINE[-1]
+    dot_x, dot_y = DOT_CENTER
 
     for py in range(SIZE):
         y = py + 0.5 - half
@@ -86,12 +92,13 @@ def render():
                 continue
             blend(buf, index, BG, bg_alpha)
 
-            line_dist = min(segment_sdf(cx, cy, a[0], a[1], b[0], b[1], STROKE_RADIUS) for a, b in segments)
+            line_dist = min(segment_sdf(cx, cy, *s, STROKE_RADIUS) for s in STROKES)
+            if line_dist < 0.5:
+                blend(buf, index, LINE, coverage(line_dist))
+
             dot_dist = math.hypot(cx - dot_x, cy - dot_y) - DOT_RADIUS
-            shape_dist = min(line_dist, dot_dist)
-            if shape_dist < 0.5:
-                shape_alpha = coverage(shape_dist)
-                blend(buf, index, LINE if line_dist <= dot_dist else ACCENT, shape_alpha)
+            if dot_dist < 0.5:
+                blend(buf, index, ACCENT, coverage(dot_dist))
 
     return buf
 
