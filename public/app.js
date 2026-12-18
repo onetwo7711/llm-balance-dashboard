@@ -178,7 +178,10 @@ function cardHtml(platform) {
 }
 
 function renderCards() {
-  $('cards').innerHTML = visibleIds().map(cardHtml).join('');
+  const ids = visibleIds();
+  const box = $('cards');
+  box.dataset.count = String(ids.length);
+  box.innerHTML = ids.map(cardHtml).join('');
 }
 
 function renderStatus() {

@@ -120,7 +120,23 @@ input::placeholder { color: #9aa1ab; }
 .form-actions { display: flex; gap: 9px; }
 
 /* 卡片 */
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.app { container-type: inline-size; container-name: app; }
+.cards { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.cards[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cards[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cards[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cards[data-count="1"] { max-width: 640px; }
+.cards[data-count="3"] .amount, .cards[data-count="4"] .amount { font-size: clamp(26px, 3vw, 34px); }
+.cards[data-count="3"] .card, .cards[data-count="4"] .card { padding: 18px 16px 16px; }
+@container app (max-width: 959px) {
+  .cards[data-count="3"], .cards[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards[data-count="4"] .amount { font-size: clamp(26px, 3vw, 34px); }
+}
+@container app (max-width: 639px) {
+  .cards[data-count="2"], .cards[data-count="3"], .cards[data-count="4"] { grid-template-columns: minmax(0, 1fr); }
+  .cards[data-count="1"] { max-width: none; }
+  .cards[data-count="3"] .amount, .cards[data-count="4"] .amount { font-size: clamp(30px, 6vw, 40px); }
+}
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
   padding: 22px 22px 20px; box-shadow: var(--shadow); min-width: 0;
@@ -239,7 +255,9 @@ body.mode-float .app { padding: 8px; max-width: none; }
 body.mode-float .topbar { display: none; }
 body.mode-float .statusbar { display: none; }
 body.mode-float .status-right { display: none; }
-body.mode-float .cards { grid-template-columns: 1fr; gap: 8px; }
+body.mode-float .cards { grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: none; }
+body.mode-float .cards .amount { font-size: 22px; }
+body.mode-float .cards .card { padding: 12px 14px; }
 body.mode-float .card { padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, var(--float-alpha, .95)); }
 body.mode-float .meta-row { flex-wrap: wrap; row-gap: 2px; }
 body.mode-float .meta-value { text-align: left; }
