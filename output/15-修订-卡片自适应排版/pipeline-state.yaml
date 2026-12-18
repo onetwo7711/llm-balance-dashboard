@@ -1,0 +1,26 @@
+schema_version: 1
+request_id: A1D6F904-7B32-4E58-9C61-3E8B25D0F7A4
+created_at: 2026-12-18T13:08:00+08:00
+updated_at: 2026-12-18T13:30:00+08:00
+entry_type: full_pipeline
+stage_chain: [1, 2, 3]
+revision_of: 14-修订-筛选改为多选
+revision_reason: 三张卡片时出现两加一孤行，改为按卡片数量与窗口宽度自适应排版
+output_docx_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/API账户余额看板使用说明.docx
+output_docx_user_specified: false
+current_stage: completed
+stages:
+  stage_0: {status: completed, completed_at: 2026-12-18T13:08:00+08:00, decision: full_pipeline}
+  stage_1: {status: completed, completed_at: 2026-12-18T13:27:00+08:00, output_path: stage1/final_draft.md, genre: general, expert_used: general-writer, route_tag: general_writing, changes: 2}
+  stage_2: {status: completed, completed_at: 2026-12-18T13:28:00+08:00, route: html, html_sub: template, output_path: stage2/formatted-API账户余额看板使用说明.html, output_format: html, skills_invoked: [design-token, doc-typeset, html-review], fallback: false, html_chars: 11561, table_count: 4, heading_count: 10}
+  stage_3: {status: completed, at: 2026-12-18T13:29:00+08:00, executor: doc-converter, input_format: html, output_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/API账户余额看板使用说明.docx, skill_used: [html-to-doc], present_files_opened: false, docx_bytes: 21000}
+consistency_check: {output_files_exist: pass, stage_chain_complete: pass, last_checked_at: 2026-12-18T13:30:00+08:00, errors: [], docx_content_keys: pass, italic_tags: 0, text_colors: ["000000"], table_count: 4, css_static_checks: 10, render_verification: "未执行：Edge无头崩溃、Playwright未安装、Quick Look被沙箱拒，改用CSS规则解析与宽度推演"}
+code_changes:
+  - {file: public/app.js, change: renderCards写入data-count，供样式按卡片数量选择列数}
+  - {file: public/styles.css, change: 启用容器查询；按数量设定列数（1限宽、2两列、3三列、4四列）；容器宽度不足959px降级两列、不足639px降级单列；三四列时缩小金额字号与卡片内边距；悬浮窗保持单列}
+artifact_changes:
+  - {file: desktop/dist/API账户余额看板.app, change: 重新组装并刷新页面资源}
+  - {file: desktop/dist/API账户余额看板-1.0.0-arm64.zip, change: 重新打包}
+  - {file: desktop/dist/API账户余额看板-1.0.0-arm64.dmg, change: 重新生成}
+publish:
+  - {remote: "https://github.com/onetwo7711/api-balance-dashboard.git", branch: main, note: "凭据存于系统钥匙串，代理走仓库级127.0.0.1:7897"}

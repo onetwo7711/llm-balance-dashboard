@@ -1,0 +1,7 @@
+{"stage":0,"ts":"2026-12-18T13:08:00+08:00","action":"init","detail":"第15轮修订：三张卡片时两加一孤行，改为按数量与窗口宽度自适应排版"}
+{"stage":"code","ts":"2026-12-18T13:14:00+08:00","action":"implement","detail":"public/app.js的renderCards写入data-count；public/styles.css启用容器查询（.app container-type:inline-size），按数量设列数并按容器宽度降级"}
+{"stage":"verify","ts":"2026-12-18T13:23:00+08:00","action":"verify","detail":"CSS静态校验10项全过；宽度推演：窗口1120px内容1036px三列每张约334px，窗口1000px内容956px两列约470px，窗口700px内容648px两列约316px，窗口640px内容588px单列；基础金额字号规则未被破坏。渲染级验证未能执行：Edge无头崩溃于Crashpad权限、Playwright未安装、qlmanage被沙箱拒"}
+{"stage":1,"ts":"2026-12-18T13:27:00+08:00","action":"edit","detail":"final_draft.md 2处修改：界面表与功能概述补充自适应排版说明"}
+{"stage":2,"ts":"2026-12-18T13:28:00+08:00","action":"render","detail":"md2html.py 生成 stage2/formatted-API账户余额看板使用说明.html"}
+{"stage":3,"ts":"2026-12-18T13:29:00+08:00","action":"convert","detail":"html-to-doc convert_doc.py 输出 output/00-最终交付/API账户余额看板使用说明.docx，21000字节"}
+{"stage":"push","ts":"2026-12-18T13:26:00+08:00","action":"publish","detail":"提交并推送 27061ce style: 卡片按数量与窗口宽度自适应排版；zip 119889320字节已更新，dmg由独立会话任务生成"}
