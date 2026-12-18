@@ -317,9 +317,9 @@ function registerIpc() {
   ipcMain.handle('app:retry', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(serverAddress); return true; });
   ipcMain.handle('app:quit', () => { app.quit(); return true; });
   // 筛选变更广播给所有窗口，使主窗口与悬浮窗保持同步
-  ipcMain.on('view:filter', (_event, filter) => {
+  ipcMain.on('view:filters', (_event, filters) => {
     BrowserWindow.getAllWindows().forEach((win) => {
-      if (!win.isDestroyed()) win.webContents.send('view:filter', filter);
+      if (!win.isDestroyed()) win.webContents.send('view:filters', filters);
     });
   });
 }

@@ -11,7 +11,7 @@ const REFRESH_LABELS = { 0: '已关闭', 60: '每1分钟', 300: '每5分钟', 90
 
 const state = {
   config: null,
-  filter: 'all',
+  filters: [],
   items: {},
   lastGood: loadCache(),
   loading: false,
@@ -29,7 +29,8 @@ function providerIds() {
 
 function visibleIds() {
   const ids = providerIds();
-  return state.filter && state.filter !== 'all' && ids.includes(state.filter) ? [state.filter] : ids;
+  const picked = (state.filters || []).filter((id) => ids.includes(id));
+  return picked.length ? picked : ids;
 }
 
 function providerName(id) {
@@ -186,7 +187,7 @@ function renderStatus() {
   const done = items.length === ids.length;
   const okCount = items.filter((i) => i.ok).length;
   const badCount = items.filter((i) => !i.ok).length;
-  const scope = state.filter === 'all' ? `全部${ids.length}个平台` : `${providerName(state.filter)}`;
+  const scope = ids.length === providerIds().length ? `全部${ids.length}个平台` : `已选${ids.length}个平台`;
   let dotClass = 'dot-idle';
   let text = '正在载入配置…';
 
@@ -307,29 +308,48 @@ async function refreshPlatform(platform) {
 function renderTabs() {
   const box = $('providerTabs');
   if (!box || !state.config) return;
-  const tabs = [{ id: 'all', name: '全部' }].concat(providerIds().map((id) => ({ id, name: providerName(id) })));
-  box.innerHTML = tabs.map((tab) => {
-    const active = state.filter === tab.id;
-    return `<button class="provider-tab${active ? ' is-active' : ''}" type="button" role="tab" aria-selected="${active}" data-filter="${esc(tab.id)}">${esc(tab.name)}</button>`;
-  }).join('');
+  const ids = providerIds();
+  const picked = visibleIds();
+  const allActive = picked.length === ids.length;
+  const buttons = [`<button class="provider-tab${allActive ? ' is-active' : ''}" type="button" aria-pressed="${allActive}" data-filter="all">全部</button>`];
+  for (const id of ids) {
+    const active = picked.includes(id);
+    buttons.push(`<button class="provider-tab${active ? ' is-active' : ''}" type="button" aria-pressed="${active}" data-filter="${esc(id)}">${esc(providerName(id))}</button>`);
+  }
+  box.innerHTML = buttons.join('');
 }
 
-/** 切换展示范围：立即生效、写入配置记忆，并通知其他窗口（悬浮窗同步）。 */
-function setFilter(filter, options) {
+/** 设定展示范围（可多选）：立即生效、写入配置记忆，并通知其他窗口（悬浮窗同步）。 */
+function setFilters(filters, options) {
   const persist = !options || options.persist !== false;
   const broadcast = !options || options.broadcast !== false;
-  const next = filter === 'all' || providerIds().includes(filter) ? filter : 'all';
-  state.filter = next;
+  const ids = providerIds();
+  const next = ids.filter((id) => (filters || []).includes(id));
+  state.filters = next.length ? next : ids;
   renderTabs();
   renderAll();
   if (persist) {
     api('/api/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ view: { filter: next } }),
+      body: JSON.stringify({ view: { filters: state.filters } }),
     }).then((result) => { state.config = result.config; }).catch(() => { /* 记忆失败不影响当前展示 */ });
   }
-  if (broadcast && window.desktopAPI && window.desktopAPI.notifyFilter) window.desktopAPI.notifyFilter(next);
+  if (broadcast && window.desktopAPI && window.desktopAPI.notifyFilters) window.desktopAPI.notifyFilters(state.filters);
+}
+
+/** 勾选或取消某个厂商；「全部」一键全选，至少保留一家。 */
+function toggleProvider(id) {
+  const ids = providerIds();
+  const picked = visibleIds();
+  if (id === 'all') { setFilters(ids); return; }
+  if (!ids.includes(id)) return;
+  if (picked.includes(id)) {
+    if (picked.length === 1) { showToast('至少保留一个厂商'); return; }
+    setFilters(picked.filter((x) => x !== id));
+  } else {
+    setFilters(ids.filter((x) => x === id || picked.includes(x)));
+  }
 }
 
 function fieldHtml(id, field) {
@@ -552,7 +572,7 @@ function bindEvents() {
     const clearBtn = event.target.closest('[data-clear]');
     if (clearBtn) clearKey(clearBtn.dataset.clear);
     const filterBtn = event.target.closest('[data-filter]');
-    if (filterBtn) setFilter(filterBtn.dataset.filter);
+    if (filterBtn) toggleProvider(filterBtn.dataset.filter);
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.nextAt && Date.now() >= state.nextAt && !state.loading) refreshAll();
@@ -565,14 +585,14 @@ function bindEvents() {
   initFloatState();
   initDesktopButtons();
   initDesktopHints();
-  if (IS_DESKTOP && window.desktopAPI && window.desktopAPI.onFilter) {
-    window.desktopAPI.onFilter((filter) => setFilter(filter, { persist: false, broadcast: false }));
+  if (IS_DESKTOP && window.desktopAPI && window.desktopAPI.onFilters) {
+    window.desktopAPI.onFilters((filters) => setFilters(filters, { persist: false, broadcast: false }));
   }
   renderAll();
   setInterval(updateCountdown, 1000);
   try {
     state.config = await api('/api/config');
-    state.filter = (state.config.view && state.config.view.filter) || 'all';
+    state.filters = (state.config.view && state.config.view.filters) || providerIds();
     renderSettingsForm();
     renderTabs();
     fillForm(state.config);

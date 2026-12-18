@@ -121,8 +121,15 @@ function readConfig() {
     config[id] = { ...def.defaults, ...(saved[id] || {}) };
   }
   config.refreshSeconds = Number.isFinite(saved.refreshSeconds) ? saved.refreshSeconds : DEFAULTS.refreshSeconds;
-  const filter = saved.view && saved.view.filter;
-  config.view = { filter: filter === 'all' || PROVIDERS[filter] ? filter : 'all' };
+  // 展示范围为多选：保存的是可见厂商列表；兼容旧配置里的单值 view.filter
+  const savedView = saved.view || {};
+  let picked = Array.isArray(savedView.filters) ? savedView.filters.map(String) : null;
+  if (!picked && typeof savedView.filter === 'string') {
+    picked = savedView.filter === 'all' ? Object.keys(PROVIDERS) : [savedView.filter];
+  }
+  const all = Object.keys(PROVIDERS);
+  const valid = all.filter((id) => (picked || all).includes(id));
+  config.view = { filters: valid.length ? valid : all };
   return config;
 }
 
@@ -165,7 +172,7 @@ function publicConfig(config) {
   return {
     providers,
     refreshSeconds: config.refreshSeconds,
-    view: { filter: (config.view && config.view.filter) || 'all' },
+    view: { filters: (config.view && config.view.filters) || Object.keys(PROVIDERS) },
     server: { host: HOST, port: PORT, lanAddresses: HOST === '0.0.0.0' ? lanAddresses() : [] },
   };
 }
@@ -635,10 +642,11 @@ function applyConfigPatch(config, patch) {
       }
     }
   }
-  if (patch.view && patch.view.filter !== undefined) {
-    const filter = String(patch.view.filter);
-    if (filter !== 'all' && !PROVIDERS[filter]) throw new ApiError('CONFIG', '筛选的厂商不存在');
-    next.view = { filter };
+  if (patch.view && patch.view.filters !== undefined) {
+    const list = Array.isArray(patch.view.filters) ? patch.view.filters.map(String) : [];
+    const valid = Object.keys(PROVIDERS).filter((id) => list.includes(id));
+    if (!valid.length) throw new ApiError('CONFIG', '至少需要选择一个厂商');
+    next.view = { filters: valid };
   }
   if (patch.refreshSeconds !== undefined) {
     const seconds = Number(patch.refreshSeconds);
