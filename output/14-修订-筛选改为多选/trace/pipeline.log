@@ -1,0 +1,8 @@
+{"stage":0,"ts":"2026-12-18T12:26:00+08:00","action":"init","detail":"第14轮修订：厂商筛选由单选改为勾选式多选"}
+{"stage":"code","ts":"2026-12-18T12:30:00+08:00","action":"implement","detail":"server.js：view.filter单值改为view.filters数组；readConfig兼容旧配置（all转为全部厂商、单值转为单元素数组）；applyConfigPatch接受数组、按注册表顺序去重、拒绝空数组；publicConfig返回数组"}
+{"stage":"code","ts":"2026-12-18T12:33:00+08:00","action":"implement","detail":"public/app.js：state.filter改为state.filters数组；visibleIds按多选过滤且空选时回退全部；新增setFilters与toggleProvider（勾选或取消、全部一键全选、至少保留一家并提示）；标签改为aria-pressed勾选语义；desktop侧广播通道由view:filter改为view:filters"}
+{"stage":"verify","ts":"2026-12-18T12:36:00+08:00","action":"verify","detail":"服务端7项全过：旧单值配置迁移为数组、写入两家与三家按注册表顺序返回、空数组被拒HTTP 400、非法id被过滤、全选四家、已写入配置文件；前端单元测试11项全过：未选回退全部、选一家两家三家、非法id忽略、勾选加入并排序、取消已选、取消最后一家被阻止并提示、全部一键全选、非法id点击无效果、setFilters空数组回退全部"}
+{"stage":1,"ts":"2026-12-18T12:39:00+08:00","action":"edit","detail":"final_draft.md 3处修改：功能概述改为可任意勾选、界面表改为勾选式、新增选择要看的厂商场景并说明至少保留一家"}
+{"stage":2,"ts":"2026-12-18T12:40:00+08:00","action":"render","detail":"md2html.py 生成 stage2/formatted-API账户余额看板使用说明.html"}
+{"stage":3,"ts":"2026-12-18T12:41:00+08:00","action":"convert","detail":"html-to-doc convert_doc.py 输出 output/00-最终交付/API账户余额看板使用说明.docx，20838字节"}
+{"stage":"push","ts":"2026-12-18T12:43:00+08:00","action":"publish","detail":"提交并推送 94d0c86 feat: 厂商筛选改为多选，可任意组合展示；zip 119889115字节已更新，dmg由独立会话任务生成"}

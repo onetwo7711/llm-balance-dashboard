@@ -1,0 +1,28 @@
+schema_version: 1
+request_id: E5B8D147-2C93-4A6F-B5E0-7D2F48C1A9B3
+created_at: 2026-12-18T12:26:00+08:00
+updated_at: 2026-12-18T12:48:00+08:00
+entry_type: full_pipeline
+stage_chain: [1, 2, 3]
+revision_of: 13-修订-多厂商与筛选
+revision_reason: 厂商筛选由单选改为勾选式多选，可任意组合展示一家、两家或多家
+output_docx_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/API账户余额看板使用说明.docx
+output_docx_user_specified: false
+current_stage: completed
+stages:
+  stage_0: {status: completed, completed_at: 2026-12-18T12:26:00+08:00, decision: full_pipeline}
+  stage_1: {status: completed, completed_at: 2026-12-18T12:39:00+08:00, output_path: stage1/final_draft.md, genre: general, expert_used: general-writer, route_tag: general_writing, changes: 3}
+  stage_2: {status: completed, completed_at: 2026-12-18T12:40:00+08:00, route: html, html_sub: template, output_path: stage2/formatted-API账户余额看板使用说明.html, output_format: html, skills_invoked: [design-token, doc-typeset, html-review], fallback: false, html_chars: 11453, table_count: 4, heading_count: 10}
+  stage_3: {status: completed, at: 2026-12-18T12:41:00+08:00, executor: doc-converter, input_format: html, output_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/API账户余额看板使用说明.docx, skill_used: [html-to-doc], present_files_opened: false, docx_bytes: 20838}
+consistency_check: {output_files_exist: pass, stage_chain_complete: pass, last_checked_at: 2026-12-18T12:42:00+08:00, errors: [], docx_content_keys: pass, italic_tags: 0, text_colors: ["000000"], table_count: 4, server_tests: 7, frontend_unit_tests: 11, render_verification: "未执行：Edge无头进程崩溃于Crashpad权限"}
+code_changes:
+  - {file: server.js, change: view.filter单值改为view.filters数组，readConfig兼容旧单值配置，applyConfigPatch接受数组并拒绝空数组，publicConfig返回数组}
+  - {file: public/app.js, change: state.filter改为state.filters数组，visibleIds按多选过滤，新增setFilters与toggleProvider，标签改为aria-pressed勾选语义，至少保留一家}
+  - {file: desktop/main.js, change: 广播通道由view:filter改为view:filters}
+  - {file: desktop/preload.js, change: notifyFilter与onFilter改为notifyFilters与onFilters}
+artifact_changes:
+  - {file: desktop/dist/API账户余额看板.app, change: 重新组装并刷新全部资源}
+  - {file: desktop/dist/API账户余额看板-1.0.0-arm64.zip, change: 重新打包}
+  - {file: desktop/dist/API账户余额看板-1.0.0-arm64.dmg, change: 重新生成}
+publish:
+  - {remote: "https://github.com/onetwo7711/api-balance-dashboard.git", branch: main, note: "凭据存于系统钥匙串，代理走仓库级127.0.0.1:7897"}
