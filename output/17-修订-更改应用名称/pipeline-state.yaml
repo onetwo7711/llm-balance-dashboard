@@ -1,0 +1,29 @@
+schema_version: 1
+request_id: F8B2C530-1D47-4E96-A0B3-7C5E92D1F6A8
+created_at: 2026-12-18T13:20:00+08:00
+updated_at: 2026-12-18T13:36:00+08:00
+entry_type: full_pipeline
+stage_chain: [1, 2, 3]
+revision_of: 16-修订-更换应用图标
+revision_reason: 应用名称由「API账户余额看板」改为「大模型余额看板」
+output_docx_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/大模型余额看板使用说明.docx
+output_docx_user_specified: false
+current_stage: completed
+stages:
+  stage_0: {status: completed, completed_at: 2026-12-18T13:20:00+08:00, decision: full_pipeline}
+  stage_1: {status: completed, completed_at: 2026-12-18T13:31:00+08:00, output_path: stage1/final_draft.md, genre: general, expert_used: general-writer, route_tag: general_writing, changes: 1}
+  stage_2: {status: completed, completed_at: 2026-12-18T13:33:00+08:00, route: html, html_sub: template, output_path: stage2/formatted-大模型余额看板使用说明.html, output_format: html, skills_invoked: [design-token, doc-typeset, html-review], fallback: false, html_chars: 11605, table_count: 4, heading_count: 10}
+  stage_3: {status: completed, at: 2026-12-18T13:35:00+08:00, executor: doc-converter, input_format: html, output_path: /Users/tsubasa/WorkBuddy/大模型财务查询/output/00-最终交付/大模型余额看板使用说明.docx, skill_used: [html-to-doc], present_files_opened: false, docx_bytes: 21073}
+consistency_check: {output_files_exist: pass, stage_chain_complete: pass, last_checked_at: 2026-12-18T13:36:00+08:00, errors: [], docx_title_matches_filename: pass, old_name_residue: 1, old_name_residue_note: "仅出现在配置目录路径中，该目录名实际未改（保护密钥与窗口状态）", italic_tags: 0, text_colors: ["000000"], table_count: 4}
+code_changes:
+  - {file: desktop/main.js, change: 窗口标题改为大模型余额看板}
+  - {file: public/index.html, change: 页面标题与一级标题改为大模型余额看板}
+  - {file: server.js, change: 启动日志与文件头注释改为新名，配置目录名保持不变}
+  - {file: desktop/package.json, change: 打包产物名与快捷方式名改为新名，productName保持不变}
+artifact_changes:
+  - {file: desktop/dist/大模型余额看板.app, change: 目录改名，Info.plist的CFBundleName与CFBundleDisplayName改为新名，CFBundleExecutable与CFBundleIdentifier保持不变}
+  - {file: desktop/dist/大模型余额看板-1.0.0-arm64.zip, change: 改名并重新打包}
+  - {file: output/00-最终交付/大模型余额看板使用说明.docx, change: 文件名与正文一级标题同步改名}
+  - {file: 大模型余额看板-续接说明.md, change: 文件名与正文一级标题同步改名}
+publish:
+  - {remote: "https://github.com/onetwo7711/api-balance-dashboard.git", branch: main, note: "仓库改名待用户在GitHub操作后更新remote"}

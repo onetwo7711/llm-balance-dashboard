@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * API账户余额看板 · 本地服务
+ * 大模型余额看板 · 本地服务
  * 零第三方依赖，仅使用 Node.js 内置模块（需要 Node 18+）。
  * 职责：托管静态页面、持久化本地配置、代理查询两个平台的余额接口。
  * 密钥只保存在本机的用户配置目录（macOS为~/Library/Application Support/API账户余额看板），
@@ -719,7 +719,7 @@ function startServer(options = {}) {
     server.listen(port, host, () => {
       const address = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`;
       console.log('');
-      console.log('  API账户余额看板已启动');
+      console.log('  大模型余额看板已启动');
       console.log(`  本机访问：${address}`);
       if (host === '0.0.0.0') {
         for (const ip of lanAddresses()) console.log(`  局域网访问：http://${ip}:${port}`);

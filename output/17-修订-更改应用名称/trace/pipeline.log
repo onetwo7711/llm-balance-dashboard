@@ -1,0 +1,8 @@
+{"stage":0,"ts":"2026-12-18T13:20:00+08:00","action":"init","detail":"第17轮修订：应用名称改为大模型余额看板"}
+{"stage":"decision","ts":"2026-12-18T13:21:00+08:00","action":"decide","detail":"关键风险：Electron的productName决定userData目录，改名会导致配置与窗口状态读不到。决定只改显示层（程序坞名、窗口标题、页面标题、文档），productName与配置目录名保持不变，密钥与窗口位置不受影响"}
+{"stage":"code","ts":"2026-12-18T13:26:00+08:00","action":"implement","detail":"main.js窗口标题、index.html页面标题与h1、server.js启动日志与注释、package.json打包产物名与快捷方式名均改为新名；应用包Info.plist的CFBundleName与CFBundleDisplayName改为新名，CFBundleExecutable与CFBundleIdentifier保持不变以免重签名与配置迁移"}
+{"stage":"artifact","ts":"2026-12-18T13:29:00+08:00","action":"rename","detail":"交付目录的.app与zip改名并重新打包，旧dmg移入废纸篓；补同步交付应用内的页面资源（首次遗漏已修正）"}
+{"stage":"verify","ts":"2026-12-18T13:32:00+08:00","action":"verify","detail":"交付应用显示名、页面标题、窗口标题、服务日志均为新名；配置目录名确认保持旧名（密钥不丢）；docx一级标题与文件名一致，旧名仅残留1处且位于配置目录路径中；斜体0、颜色仅000000、表格4"}
+{"stage":1,"ts":"2026-12-18T13:31:00+08:00","action":"edit","detail":"final_draft.md 标题与正文名称改为新名，配置目录路径保留旧名"}
+{"stage":2,"ts":"2026-12-18T13:33:00+08:00","action":"render","detail":"md2html.py 生成 stage2/formatted-大模型余额看板使用说明.html"}
+{"stage":3,"ts":"2026-12-18T13:35:00+08:00","action":"convert","detail":"html-to-doc convert_doc.py 输出 output/00-最终交付/大模型余额看板使用说明.docx，21073字节"}

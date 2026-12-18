@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * API账户余额看板 · 桌面应用主进程
+ * 大模型余额看板 · 桌面应用主进程
  * 复用既有的 server.js 本地服务与 public 页面，不改动任何业务逻辑。
  * 提供两种运行形态：主窗口（完整界面）与悬浮窗（紧凑常驻）。
  */
@@ -117,7 +117,7 @@ function createMainWindow() {
     minWidth: 720,
     minHeight: 520,
     show: false,
-    title: 'API账户余额看板',
+    title: '大模型余额看板',
     backgroundColor: '#f4f6f8',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

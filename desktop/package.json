@@ -53,7 +53,7 @@
       "darkModeSupport": true
     },
     "dmg": {
-      "title": "API账户余额看板 ${version}"
+      "title": "大模型余额看板 ${version}"
     },
     "win": {
       "target": [
@@ -65,7 +65,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "API账户余额看板"
+      "shortcutName": "大模型余额看板"
     },
     "linux": {
       "target": [
