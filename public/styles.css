@@ -242,14 +242,14 @@ body.mode-float .card-refresh { width: 20px; height: 20px; flex-basis: 20px; fon
 .float-bar { display: none; }
 body.mode-float { background: transparent; --float-alpha: .95; -webkit-font-smoothing: antialiased; }
 body.mode-float .float-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
   flex-wrap: wrap;
-  margin: 8px 8px 0; padding: 6px 8px 6px 10px; border-radius: 12px 12px 0 0;
+  margin: 0; padding: 6px 8px; border-radius: 12px 12px 0 0;
   background: rgba(255, 255, 255, var(--float-alpha, .95)); border: 1px solid var(--border);
   border-bottom: none;
   box-shadow: none;
 }
-.float-drag { flex: 1 1 120px; min-width: 24px; }
+.float-drag { flex: 1 1 60px; min-width: 24px; }
 .float-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
 .float-actions { display: flex; align-items: center; gap: 6px; }
 .float-opacity { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); }
@@ -290,7 +290,7 @@ body.mode-float .toast { bottom: 10px; }
    状态条与角标均为 pointer-events:none，不吃鼠标事件，拖拽与缩放手势响应不受影响。 */
 body.mode-float .app {
   position: relative;
-  margin: 0 8px 8px;
+  margin: 0;
   padding: 10px;
   border-radius: 0 0 12px 12px;
   background: rgba(255, 255, 255, var(--float-alpha, .95));
