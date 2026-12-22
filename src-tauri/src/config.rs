@@ -121,7 +121,7 @@ pub static PROVIDERS: &[ProviderDef] = &[
         id: "deepseek",
         name: "DeepSeek",
         key_hint: "在平台控制台的API Keys页面创建。",
-        console_url: "https://platform.deepseek.com/top_up",
+        console_url: "https://platform.deepseek.com/usage",
         fields: DEEPSEEK_FIELDS,
     },
     ProviderDef {
@@ -135,7 +135,7 @@ pub static PROVIDERS: &[ProviderDef] = &[
         id: "minimax",
         name: "MiniMax",
         key_hint: "订阅Key（M Plan／Token Plan）查套餐额度百分比；Admin Key查按量付费余额金额，程序自动识别。",
-        console_url: "https://platform.minimax.cn/user-center/payment/balance",
+        console_url: "https://platform.minimax.cn/console/usage",
         fields: MINIMAX_FIELDS,
     },
 ];

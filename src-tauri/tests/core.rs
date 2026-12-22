@@ -196,7 +196,7 @@ fn 下发配置包含控制台网址与详情开关() {
     );
     assert_eq!(
         public["providers"]["deepseek"]["consoleUrl"],
-        json!("https://platform.deepseek.com/top_up")
+        json!("https://platform.deepseek.com/usage")
     );
     assert_eq!(
         public["providers"]["moonshot"]["consoleUrl"],
@@ -204,7 +204,7 @@ fn 下发配置包含控制台网址与详情开关() {
     );
     assert_eq!(
         public["providers"]["minimax"]["consoleUrl"],
-        json!("https://platform.minimax.cn/user-center/payment/balance")
+        json!("https://platform.minimax.cn/console/usage")
     );
     // 详情开关缺省为开启
     assert_eq!(public["view"]["showDetail"], json!(true));
