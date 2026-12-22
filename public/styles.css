@@ -348,5 +348,5 @@ body.mode-float.resizing .app::after {
 }
 .provider-tab:hover { color: var(--text); border-color: #b9c0c9; }
 .provider-tab.is-active { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
-body.mode-float .provider-tabs { margin: 0 0 8px; gap: 5px; }
-body.mode-float .provider-tab { font-size: 11.5px; padding: 3px 9px; }
+/* 悬浮窗不支持选择展示厂商，隐藏筛选标签 */
+body.mode-float .provider-tabs { display: none; }

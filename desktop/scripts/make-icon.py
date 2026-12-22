@@ -20,6 +20,10 @@ import tempfile
 import zlib
 
 SIZE = 1024
+# macOS 图标规范：图形不占满画布，四周留白约 10%，
+# 否则在 Dock 中会显得比其他应用图标大一圈
+INSET = 100
+SCALE = (SIZE - 2 * INSET) / SIZE
 BG = (26, 26, 26)
 LINE = (255, 255, 255)
 ACCENT = (23, 134, 74)
@@ -74,10 +78,18 @@ def blend(buf, index, rgb, alpha):
     buf[index + 3] = max(buf[index + 3], int(round(255 * alpha)))
 
 
+def scale_point(px, py):
+    """把基于 1024 设计稿的坐标缩放并居中到留白后的图形区域。"""
+    return ((px - SIZE / 2.0) * SCALE + SIZE / 2.0, (py - SIZE / 2.0) * SCALE + SIZE / 2.0)
+
+
 def render():
     buf = bytearray(SIZE * SIZE * 4)
     half = SIZE / 2.0
-    dot_x, dot_y = DOT_CENTER
+    shape_half = (SIZE - 2 * INSET) / 2.0
+    shape_radius = CORNER_RADIUS * SCALE
+    strokes = [(*scale_point(ax, ay), *scale_point(bx, by)) for (ax, ay, bx, by) in STROKES]
+    dot_x, dot_y = scale_point(*DOT_CENTER)
 
     for py in range(SIZE):
         y = py + 0.5 - half
@@ -87,16 +99,16 @@ def render():
             cy = py + 0.5
             index = (py * SIZE + px) * 4
 
-            bg_alpha = coverage(rounded_rect_sdf(x, y, half, half, CORNER_RADIUS))
+            bg_alpha = coverage(rounded_rect_sdf(x, y, shape_half, shape_half, shape_radius))
             if bg_alpha <= 0:
                 continue
             blend(buf, index, BG, bg_alpha)
 
-            line_dist = min(segment_sdf(cx, cy, *s, STROKE_RADIUS) for s in STROKES)
+            line_dist = min(segment_sdf(cx, cy, *s, STROKE_RADIUS * SCALE) for s in strokes)
             if line_dist < 0.5:
                 blend(buf, index, LINE, coverage(line_dist))
 
-            dot_dist = math.hypot(cx - dot_x, cy - dot_y) - DOT_RADIUS
+            dot_dist = math.hypot(cx - dot_x, cy - dot_y) - DOT_RADIUS * SCALE
             if dot_dist < 0.5:
                 blend(buf, index, ACCENT, coverage(dot_dist))
 
