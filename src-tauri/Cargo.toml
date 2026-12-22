@@ -1,0 +1,39 @@
+[package]
+name = "llm-balance-dashboard"
+version = "1.0.0"
+edition = "2021"
+description = "大模型余额看板 · 本地查询多家大模型平台账户余额"
+
+[lib]
+name = "balance_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "llm-balance-dashboard"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# macos-private-api：macOS 上实现真正透明的悬浮窗所必需
+tauri = { version = "2", features = ["macos-private-api"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# rustls 避免引入 OpenSSL 动态依赖
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# 智谱新版密钥需要用 secret 签发 JWT（HS256）
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+url = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"

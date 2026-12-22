@@ -1,9 +1,42 @@
 'use strict';
 
 const CACHE_KEY = 'balance-dashboard-last-good-v1';
+
+// Tauri 桥接层：把 invoke/event 封装成与 Electron preload 完全一致的 desktopAPI，
+// 使其余代码无需改动。浏览器调试时不存在 window.__TAURI__，自动回退到 fetch。
+(function initTauriBridge() {
+  const tauri = window.__TAURI__;
+  if (!tauri || !tauri.core || window.desktopAPI) return;
+  const { invoke } = tauri.core;
+  const { listen } = tauri.event;
+  window.desktopAPI = {
+    isDesktop: true,
+    platform: navigator.platform || 'darwin',
+    toggleFloat: () => invoke('float_toggle'),
+    hideFloat: () => invoke('float_hide'),
+    setOpacity: (value) => invoke('float_set_opacity', { value }),
+    setAlwaysOnTop: (value) => invoke('float_set_always_on_top', { value }),
+    showMain: () => invoke('window_show_main'),
+    getFloatState: () => invoke('float_get_state'),
+    getShortcutStatus: () => invoke('shortcut_status'),
+    openSolo: () => invoke('float_open_solo'),
+    onFloatState: (cb) => { listen('float:state', (event) => cb(event.payload)); },
+    onFloatOpacity: (cb) => { listen('float:opacity', (event) => cb(event.payload)); },
+    notifyFilters: (filters) => { invoke('notify_filters', { filters }); },
+    onFilters: (cb) => { listen('view:filters', (event) => cb(event.payload)); },
+    retry: () => invoke('app_retry'),
+    quit: () => invoke('app_quit'),
+  };
+})();
+
 const PAGE_PARAMS = new URLSearchParams(window.location.search);
-const MODE = PAGE_PARAMS.get('mode') === 'float' ? 'float' : 'window';
-const INITIAL_FLOAT_ALPHA = Math.min(1, Math.max(0.3, Number(PAGE_PARAMS.get('opacity')) || 0.95));
+// Tauri 下窗口模式与透明度由 Rust 侧通过 initialization_script 注入
+const APP_MODE = window.__APP_MODE__ || null;
+const MODE = APP_MODE && APP_MODE.mode === 'float'
+  ? 'float'
+  : (PAGE_PARAMS.get('mode') === 'float' ? 'float' : 'window');
+const INITIAL_FLOAT_ALPHA = Math.min(1, Math.max(0.3,
+  Number(APP_MODE && APP_MODE.opacity) || Number(PAGE_PARAMS.get('opacity')) || 0.95));
 const IS_DESKTOP = Boolean(window.desktopAPI && window.desktopAPI.isDesktop);
 if (MODE === 'float') document.body.classList.add('mode-float');
 const DEFAULT_PLATFORMS = ['glm', 'deepseek'];
@@ -54,6 +87,35 @@ function esc(value) {
 }
 
 async function api(url, options) {
+  // Tauri：走 IPC 命令，错误载荷结构与 HTTP 版保持一致
+  const tauri = window.__TAURI__;
+  if (tauri && tauri.core) {
+    const { invoke } = tauri.core;
+    const [path, query] = String(url).split('?');
+    try {
+      if (path === '/api/config') {
+        if (options && options.method === 'POST') {
+          const patch = options.body ? JSON.parse(options.body) : {};
+          return await invoke('set_config', { patch });
+        }
+        return await invoke('get_config');
+      }
+      if (path === '/api/balance') {
+        const only = new URLSearchParams(query || '').get('only');
+        return await invoke('get_balances', { only });
+      }
+      throw new Error(`未知接口：${url}`);
+    } catch (err) {
+      const info = err && typeof err === 'object' && err.code ? err : null;
+      const message = info
+        ? `${info.message}${info.hint ? `：${info.hint}` : ''}`
+        : String(err && err.message ? err.message : err);
+      const wrapped = new Error(message);
+      wrapped.code = info ? info.code : 'UNKNOWN';
+      throw wrapped;
+    }
+  }
+
   const response = await fetch(url, { cache: 'no-store', ...options });
   let data = null;
   try { data = await response.json(); } catch { data = null; }
@@ -593,11 +655,17 @@ function initFloatBar() {
   }
 }
 
+let floatStateTimer = null;
 function initFloatState() {
   if (!IS_DESKTOP || !window.desktopAPI || !window.desktopAPI.onFloatState) return;
   window.desktopAPI.onFloatState((value) => {
     document.body.classList.toggle('dragging', Boolean(value && value.moving));
     document.body.classList.toggle('resizing', Boolean(value && value.resizing));
+    // Rust 侧只在移动／缩放发生时推送，这里延时清除
+    clearTimeout(floatStateTimer);
+    floatStateTimer = setTimeout(() => {
+      document.body.classList.remove('dragging', 'resizing');
+    }, 220);
   });
 }
 

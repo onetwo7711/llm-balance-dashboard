@@ -5,6 +5,10 @@
 __pycache__/
 desktop/node_modules/
 desktop/dist/
+desktop/dist-tauri/
+src-tauri/target/
+# 个人网络加速配置（crates 镜像），不纳入版本库
+.cargo/
 desktop/.build-*/
 desktop/.tmp/
 desktop/.packtest/

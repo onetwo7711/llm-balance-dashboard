@@ -28,27 +28,45 @@ MiniMax 卡片按密钥类型自动切换：订阅Key 走`/backend/account/token
 
 ## 安装
 
-在`desktop/dist/`下取`大模型余额看板-1.0.0-arm64.dmg`或同名zip：dmg双击挂载后把应用拖入「应用程序」，zip解压后直接双击应用。应用为ad-hoc签名，首次启动若被Gatekeeper拦下，可在「系统设置→隐私与安全性」中放行。
+当前交付为 Tauri 版，在`desktop/dist-tauri/`下取`大模型余额看板-1.0.0-arm64.dmg`（约2.5MB）或同名zip：dmg双击挂载后把应用拖入「应用程序」，zip解压后直接双击应用。应用为ad-hoc签名，首次启动若被Gatekeeper拦下，可在「系统设置→隐私与安全性」中放行。
+
+旧版 Electron 实现仍在`desktop/dist/`（约128MB），功能相同但体积大得多，仅供对照。
 
 ## 目录结构
 
 ```
-server.js                本地服务（零第三方依赖，Node 18+）
-public/                  页面：index.html、app.js、styles.css
-desktop/                 桌面应用（Electron 45）
-  main.js                主进程：本地服务、双窗口、状态记忆、IPC、快捷键、菜单
-  preload.js             预加载桥，暴露 window.desktopAPI
-  fallback.html          服务未就绪时的降级页
-  scripts/               资源同步与图标生成脚本
-  build/                 应用图标源（icon.png、icon.icns）
-  dist/                  构建产物，不纳入版本库
+src-tauri/               当前实现：Tauri 2 + Rust
+  src/main.rs            入口：菜单、快捷键、启动流程
+  src/windows.rs         主窗口与悬浮窗（用完销毁）、状态记忆、跨窗口广播
+  src/commands.rs        IPC 命令：配置读写、并发余额查询、窗口控制
+  src/config.rs          厂商注册表、配置读写与校验（沿用旧配置目录）
+  src/providers/         四厂商查询：glm / deepseek / moonshot / minimax
+  src/error.rs           12 类错误模型与提示文案
+  src/http.rs            HTTP 封装与数值解析
+  tests/core.rs          核心逻辑单元测试
+  icons/                 应用图标
+public/                  页面：index.html、app.js、styles.css（前后端共用）
+server.js                旧版 Electron 用的本地服务（零第三方依赖，Node 18+）
+desktop/                 旧版 Electron 应用（Electron 45）
+  main.js / preload.js   主进程与预加载桥
+  build/                 应用图标源
+  dist/                  Electron 构建产物，不纳入版本库
 tools/md2html.py         说明文档渲染脚本
 output/                  说明文档与历次修订记录
 ```
 
 ## 开发与构建
 
-依赖安装在本仓库之外进行，构建产物不纳入版本库。
+Tauri 版（当前）需要 Rust 1.89+ 与 Xcode 命令行工具：
+
+```bash
+cd src-tauri && cargo build --release   # 产出 target/release/llm-balance-dashboard
+cd src-tauri && cargo test --release    # 运行核心逻辑单元测试
+```
+
+国内网络可在本仓库`.cargo/config.toml`配置 crates 镜像（该文件不纳入版本库）。
+
+旧版 Electron 依赖安装在本仓库之外进行，构建产物不纳入版本库：
 
 ```bash
 cd desktop && npm start      # 启动应用开发模式
