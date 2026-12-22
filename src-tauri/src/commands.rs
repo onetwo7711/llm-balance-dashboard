@@ -228,3 +228,23 @@ pub fn app_quit(app: AppHandle) -> bool {
     app.exit(0);
     true
 }
+
+/// 在系统默认浏览器中打开链接，仅允许 http/https
+#[tauri::command]
+pub fn open_external(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("仅允许打开 http 或 https 链接".to_string());
+    }
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(target_os = "windows")]
+    let program = "explorer";
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    let program = "xdg-open";
+
+    std::process::Command::new(program)
+        .arg(&url)
+        .spawn()
+        .map_err(|e| format!("无法打开浏览器：{e}"))?;
+    Ok(())
+}

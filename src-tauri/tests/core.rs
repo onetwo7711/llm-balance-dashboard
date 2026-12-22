@@ -175,3 +175,55 @@ fn 下发配置不泄漏明文密钥() {
     assert!(keys.contains(&"endpoint"));
     assert!(keys.contains(&"quotaEndpoint"));
 }
+
+fn 基础配置() -> Value {
+    json!({
+        "glm": { "apiKey": "", "baseUrl": "https://open.bigmodel.cn", "customEndpoint": "", "currency": "CNY" },
+        "deepseek": { "apiKey": "", "endpoint": "https://api.deepseek.com/user/balance" },
+        "moonshot": { "apiKey": "", "endpoint": "https://api.moonshot.cn/v1/users/me/balance" },
+        "minimax": { "apiKey": "", "endpoint": "https://api.minimax.cn/v1/admin/balance", "quotaEndpoint": "https://api.minimax.cn/backend/account/token_plan/remains_percent" },
+        "refreshSeconds": 300,
+        "view": { "filters": ["glm", "deepseek", "moonshot", "minimax"], "showDetail": true }
+    })
+}
+
+#[test]
+fn 下发配置包含控制台网址与详情开关() {
+    let public = public_config(&基础配置());
+    assert_eq!(
+        public["providers"]["glm"]["consoleUrl"],
+        json!("https://open.bigmodel.cn/finance/overview")
+    );
+    assert_eq!(
+        public["providers"]["deepseek"]["consoleUrl"],
+        json!("https://platform.deepseek.com/top_up")
+    );
+    assert_eq!(
+        public["providers"]["moonshot"]["consoleUrl"],
+        json!("https://platform.moonshot.cn/console/fee-detail")
+    );
+    assert_eq!(
+        public["providers"]["minimax"]["consoleUrl"],
+        json!("https://platform.minimax.cn/user-center/payment/balance")
+    );
+    // 详情开关缺省为开启
+    assert_eq!(public["view"]["showDetail"], json!(true));
+}
+
+#[test]
+fn 详情开关可关闭且不影响筛选() {
+    let next = apply_config_patch(&基础配置(), &json!({ "view": { "showDetail": false } }))
+        .expect("应通过校验");
+    assert_eq!(next["view"]["showDetail"], json!(false));
+    // 关闭详情时不应丢失已选的厂商
+    assert_eq!(
+        next["view"]["filters"],
+        json!(["glm", "deepseek", "moonshot", "minimax"])
+    );
+
+    // 仅更新筛选时不应把详情开关重置
+    let next = apply_config_patch(&基础配置(), &json!({ "view": { "filters": ["glm"] } }))
+        .expect("应通过校验");
+    assert_eq!(next["view"]["filters"], json!(["glm"]));
+    assert_eq!(next["view"]["showDetail"], json!(true));
+}

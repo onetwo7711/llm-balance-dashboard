@@ -30,6 +30,8 @@ pub struct ProviderDef {
     pub id: &'static str,
     pub name: &'static str,
     pub key_hint: &'static str,
+    /// 控制台余额查询页面，供一键在浏览器中打开
+    pub console_url: &'static str,
     pub fields: &'static [FieldDef],
 }
 
@@ -112,24 +114,28 @@ pub static PROVIDERS: &[ProviderDef] = &[
         id: "glm",
         name: "智谱GLM",
         key_hint: "在标准API Key页面创建；Coding Plan套餐密钥不能查询余额。",
+        console_url: "https://open.bigmodel.cn/finance/overview",
         fields: GLM_FIELDS,
     },
     ProviderDef {
         id: "deepseek",
         name: "DeepSeek",
         key_hint: "在平台控制台的API Keys页面创建。",
+        console_url: "https://platform.deepseek.com/top_up",
         fields: DEEPSEEK_FIELDS,
     },
     ProviderDef {
         id: "moonshot",
         name: "Kimi",
         key_hint: "在Kimi开放平台的API Keys页面创建；国内站与国际站密钥互不通用。",
+        console_url: "https://platform.moonshot.cn/console/fee-detail",
         fields: MOONSHOT_FIELDS,
     },
     ProviderDef {
         id: "minimax",
         name: "MiniMax",
         key_hint: "订阅Key（M Plan／Token Plan）查套餐额度百分比；Admin Key查按量付费余额金额，程序自动识别。",
+        console_url: "https://platform.minimax.cn/user-center/payment/balance",
         fields: MINIMAX_FIELDS,
     },
 ];
@@ -252,7 +258,15 @@ pub fn read_config() -> Value {
         .cloned()
         .collect();
     let filters = if valid.is_empty() { all } else { valid };
-    config.insert("view".to_string(), json!({ "filters": filters }));
+    // 详细信息开关：缺省开启，兼容旧配置
+    let show_detail = saved_view
+        .and_then(|v| v.get("showDetail"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    config.insert(
+        "view".to_string(),
+        json!({ "filters": filters, "showDetail": show_detail }),
+    );
 
     Value::Object(config)
 }
@@ -341,6 +355,7 @@ pub fn public_config(config: &Value) -> Value {
                 "configured": !api_key.is_empty(),
                 "masked": mask_key(api_key),
                 "keyHint": def.key_hint,
+                "consoleUrl": def.console_url,
                 "fields": fields_json(def),
                 "values": Value::Object(values),
             }),
@@ -353,10 +368,16 @@ pub fn public_config(config: &Value) -> Value {
         .cloned()
         .unwrap_or_else(|| json!(provider_ids()));
 
+    let show_detail = config
+        .get("view")
+        .and_then(|v| v.get("showDetail"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+
     json!({
         "providers": Value::Object(providers),
         "refreshSeconds": config.get("refreshSeconds").cloned().unwrap_or(json!(DEFAULT_REFRESH_SECONDS)),
-        "view": { "filters": filters },
+        "view": { "filters": filters, "showDetail": show_detail },
         // Tauri 版不再起本地 HTTP 服务，保留字段以兼容前端结构
         "server": { "host": "", "port": 0, "lanAddresses": [] },
     })
@@ -449,24 +470,41 @@ pub fn apply_config_patch(config: &Value, patch: &Value) -> Result<Value, ApiErr
         }
     }
 
-    if let Some(filters) = patch.get("view").and_then(|v| v.get("filters")) {
-        let list: Vec<String> = filters
-            .as_array()
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                    .collect()
-            })
+    if let Some(view_patch) = patch.get("view").and_then(|v| v.as_object()) {
+        let mut view = next
+            .get("view")
+            .and_then(|v| v.as_object())
+            .cloned()
             .unwrap_or_default();
-        let valid: Vec<String> = provider_ids()
-            .into_iter()
-            .filter(|id| list.contains(id))
-            .collect();
-        if valid.is_empty() {
-            return Err(ApiError::new(ErrorCode::Config, "至少需要选择一个厂商"));
+
+        if let Some(filters) = view_patch.get("filters") {
+            let list: Vec<String> = filters
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let valid: Vec<String> = provider_ids()
+                .into_iter()
+                .filter(|id| list.contains(id))
+                .collect();
+            if valid.is_empty() {
+                return Err(ApiError::new(ErrorCode::Config, "至少需要选择一个厂商"));
+            }
+            view.insert("filters".to_string(), json!(valid));
         }
+
+        if let Some(show) = view_patch.get("showDetail") {
+            view.insert(
+                "showDetail".to_string(),
+                json!(show.as_bool().unwrap_or(true)),
+            );
+        }
+
         if let Some(obj) = next.as_object_mut() {
-            obj.insert("view".to_string(), json!({ "filters": valid }));
+            obj.insert("view".to_string(), Value::Object(view));
         }
     }
 

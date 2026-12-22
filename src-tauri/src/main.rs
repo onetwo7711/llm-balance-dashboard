@@ -36,6 +36,7 @@ fn main() {
             commands::notify_filters,
             commands::app_retry,
             commands::app_quit,
+            commands::open_external,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

@@ -26,6 +26,7 @@ const CACHE_KEY = 'balance-dashboard-last-good-v1';
     onFilters: (cb) => { listen('view:filters', (event) => cb(event.payload)); },
     retry: () => invoke('app_retry'),
     quit: () => invoke('app_quit'),
+    openExternal: (url) => invoke('open_external', { url }),
   };
 })();
 
@@ -81,6 +82,27 @@ const PROVIDER_LOGOS = {
 
 function providerLogo(id) {
   return PROVIDER_LOGOS[id] || '';
+}
+
+// 控制台余额查询页面，由后端下发
+function providerConsoleUrl(id) {
+  const def = state.config && state.config.providers ? state.config.providers[id] : null;
+  return def && def.consoleUrl ? def.consoleUrl : '';
+}
+
+// 详细信息开关：关闭后卡片只保留余额或额度主数值
+function showDetailEnabled() {
+  const view = state.config && state.config.view;
+  return !view || view.showDetail !== false;
+}
+
+function openConsole(url) {
+  if (!url) return;
+  if (window.desktopAPI && window.desktopAPI.openExternal) {
+    window.desktopAPI.openExternal(url);
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
 }
 
 function loadCache() {
@@ -278,12 +300,13 @@ function cardHtml(platform) {
     metaRows.push(`<div class="meta-row"><span class="meta-label">本次耗时</span><span class="meta-value">${esc(fresh.latencyMs)}毫秒</span></div>`);
   }
 
-  const breakdown = shown && shown.breakdown && shown.breakdown.length
+  const showDetail = showDetailEnabled();
+  const breakdown = showDetail && shown && shown.breakdown && shown.breakdown.length
     ? `<div class="breakdown">${shown.breakdown.map((row) => `
         <div class="breakdown-row"><span class="breakdown-label">${esc(row.label)}</span><span class="breakdown-value">${esc(currencySymbol(shown.currency))}${formatAmount(row.value)}</span></div>`).join('')}</div>`
     : '';
 
-  const quotaHtml = quota
+  const quotaHtml = showDetail && quota
     ? `<div class="quota">${quotaWindowHtml('5小时窗口', quota.interval)}${quotaWindowHtml('周窗口', quota.weekly)}</div>`
     : '';
 
@@ -302,6 +325,10 @@ function cardHtml(platform) {
   const logoHtml = logoSrc
     ? `<img class="card-logo" src="${esc(logoSrc)}" alt="" aria-hidden="true">`
     : '';
+  const consoleUrl = providerConsoleUrl(platform);
+  const consoleBtn = consoleUrl && MODE !== 'float'
+    ? `<button class="card-console" type="button" data-open-console="${esc(consoleUrl)}" title="在浏览器打开${esc(platformName)}余额页面" aria-label="在浏览器打开${esc(platformName)}余额页面">↗</button>`
+    : '';
   const refreshSpin = state.loadingPlatform === platform ? ' spinning' : '';
   const refreshDisabled = state.loadingPlatform ? ' disabled' : '';
   return `<article class="card" aria-label="${esc(platformName + '余额')}">
@@ -309,13 +336,14 @@ function cardHtml(platform) {
       <div class="card-title"><span class="dot ${dotClass}" aria-hidden="true"></span>${logoHtml}${esc(platformName)}</div>
       <div class="card-head-right">
         <div class="card-state">${esc(stateText)}</div>
+        ${consoleBtn}
         <button class="card-refresh${refreshSpin}" type="button" data-refresh="${platform}" title="刷新${esc(platformName)}余额" aria-label="刷新${esc(platformName)}余额"${refreshDisabled}>↻</button>
       </div>
     </div>
     <div class="amount-block">${amountHtml}</div>
     ${quotaHtml}
     <div class="balance-note">${esc(note)}</div>
-    <div class="meta">${metaRows.join('')}</div>
+    ${showDetail ? `<div class="meta">${metaRows.join('')}</div>` : ''}
     ${breakdown}
     ${alertHtml}
     ${staleHtml}
@@ -542,6 +570,8 @@ function fillForm(cfg) {
     }
   }
   $('refreshSeconds').value = String(cfg.refreshSeconds);
+  const detailToggle = $('showDetail');
+  if (detailToggle) detailToggle.checked = !cfg.view || cfg.view.showDetail !== false;
 
   const lan = cfg.server && cfg.server.lanAddresses && cfg.server.lanAddresses[0];
   $('lanHint').textContent = lan
@@ -556,7 +586,11 @@ function togglePanel(open) {
 }
 
 function collectPayload() {
-  const payload = { refreshSeconds: Number($('refreshSeconds').value) };
+  const detailToggle = $('showDetail');
+  const payload = {
+    refreshSeconds: Number($('refreshSeconds').value),
+    view: { showDetail: detailToggle ? Boolean(detailToggle.checked) : true },
+  };
   for (const [id, provider] of Object.entries(state.config.providers)) {
     const part = {};
     for (const field of provider.fields) {
@@ -727,6 +761,8 @@ function bindEvents() {
     if (clearBtn) clearKey(clearBtn.dataset.clear);
     const filterBtn = event.target.closest('[data-filter]');
     if (filterBtn) toggleProvider(filterBtn.dataset.filter);
+    const consoleBtn = event.target.closest('[data-open-console]');
+    if (consoleBtn) openConsole(consoleBtn.dataset.openConsole);
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.nextAt && Date.now() >= state.nextAt && !state.loading) refreshAll();

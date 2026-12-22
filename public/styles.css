@@ -151,6 +151,14 @@ input::placeholder { color: #9aa1ab; }
   border: 1px solid var(--border); background: var(--surface); color: var(--muted);
   cursor: pointer; display: grid; place-items: center; font-size: 13px; line-height: 1;
 }
+.card-console {
+  width: 24px; height: 24px; flex: 0 0 24px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+  cursor: pointer; display: grid; place-items: center; font-size: 12px; line-height: 1;
+}
+.card-console:hover { color: var(--text); border-color: #b9c0c9; }
+.toggle-field { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--text); cursor: pointer; }
+.toggle-field input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
 .card-refresh:hover { color: var(--text); border-color: #b9c0c9; }
 .card-refresh:disabled { opacity: .55; cursor: not-allowed; }
 .card-refresh.spinning { animation: spin .9s linear infinite; }
