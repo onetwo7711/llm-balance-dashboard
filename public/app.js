@@ -103,6 +103,35 @@ function quotaWindowHtml(label, win) {
     ${hint ? `<div class="quota-hint">${esc(hint)}</div>` : ''}`;
 }
 
+// 额度主数值：取剩余比例最紧的窗口，与金额共用同一套字号，避免中英文视觉大小不一
+function quotaHeadline(quota) {
+  if (!quota) return null;
+  const remainOf = (win) => {
+    const total = win.totalPercent === null || win.totalPercent === undefined ? 100 : Number(win.totalPercent);
+    return Math.max(0, Math.round(total - (Number(win.usedPercent) || 0)));
+  };
+  const wins = [
+    { label: '5小时剩余', win: quota.interval },
+    { label: '周剩余', win: quota.weekly },
+  ].filter((w) => w.win && w.win.usedPercent !== null && w.win.usedPercent !== undefined && w.win.status !== 3);
+  if (!wins.length) return { unlimited: true };
+  const pick = wins.reduce((a, b) => (remainOf(b.win) < remainOf(a.win) ? b : a));
+  const parts = [];
+  if (quota.interval && quota.interval.usedPercent !== null && quota.interval.usedPercent !== undefined) {
+    parts.push(`5小时窗口已用${quota.interval.usedPercent}%`);
+  }
+  if (quota.weekly && quota.weekly.usedPercent !== null && quota.weekly.usedPercent !== undefined) {
+    parts.push(`周窗口已用${quota.weekly.usedPercent}%`);
+  }
+  return {
+    unlimited: false,
+    label: pick.label,
+    remain: remainOf(pick.win),
+    exhausted: pick.win.status === 2,
+    title: parts.join('，'),
+  };
+}
+
 function formatTime(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -149,8 +178,11 @@ function cardHtml(platform) {
     stateText = fresh.available === false ? (quota ? '额度用尽' : '余额不足') : '正常';
   } else if (failed) { dotClass = 'dot-bad'; stateText = '查询失败'; }
 
-  const amountHtml = quota
-    ? `<span class="amount amount-quota">套餐额度</span><span class="currency-badge">${esc(quota.pool || 'general')}</span>`
+  const headline = quota ? quotaHeadline(quota) : null;
+  const amountHtml = headline
+    ? headline.unlimited
+      ? `<span class="amount amount-text">不限</span><span class="currency-badge">套餐额度</span>`
+      : `<span class="amount" title="${esc(headline.title)}">${esc(headline.remain)}%</span><span class="currency-badge">${esc(headline.label)}</span>`
     : shown
     ? `<span class="amount" title="精确值：${esc(shown.balance)}">${esc(currencySymbol(shown.currency))}${formatAmount(shown.balance)}</span>
        <span class="currency-badge">${esc(shown.currency || 'CNY')}</span>`

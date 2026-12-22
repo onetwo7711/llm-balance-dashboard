@@ -173,7 +173,7 @@ body.mode-float .card-refresh { width: 20px; height: 20px; flex-basis: 20px; fon
 .breakdown-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; border-bottom: 1px dotted var(--border); padding-bottom: 5px; }
 .breakdown-label { color: var(--muted); }
 .breakdown-value { color: var(--text); font-variant-numeric: tabular-nums; }
-.amount-quota { font-size: clamp(22px, 3vw, 28px); letter-spacing: -.4px; }
+.amount-text { font-size: .76em; letter-spacing: -.4px; }
 .quota { margin-top: 12px; display: grid; gap: 6px; }
 .quota-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
 .quota-label { color: var(--muted); }

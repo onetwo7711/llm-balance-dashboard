@@ -24,7 +24,7 @@
 
 未配置密钥的平台，卡片会一直显示「尚未配置」。
 
-MiniMax 卡片按密钥类型自动切换：订阅Key 走`/backend/account/token_plan/remains_percent`，展示5小时窗口与周窗口的已用百分比、状态与重置时间；Admin Key 走`/v1/admin/balance`，展示按量付费余额金额。程序先试额度接口，失败再回退余额接口，两者都不可用时错误提示会同时给出两个接口的返回。
+MiniMax 卡片按密钥类型自动切换：订阅Key 走`/backend/account/token_plan/remains_percent`，主数值显示剩余比例最紧的窗口（5小时或周），下方列出两个窗口的已用百分比、状态与重置时间；Admin Key 走`/v1/admin/balance`，展示按量付费余额金额。程序先试额度接口，失败再回退余额接口，两者都不可用时错误提示会同时给出两个接口的返回。
 
 ## 安装
 
