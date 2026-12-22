@@ -71,6 +71,18 @@ function providerName(id) {
   return def ? def.name : id;
 }
 
+// 各厂商标识图标，新增厂商时在此登记
+const PROVIDER_LOGOS = {
+  glm: './logos/glm.png',
+  deepseek: './logos/deepseek.png',
+  moonshot: './logos/moonshot.png',
+  minimax: './logos/minimax.png',
+};
+
+function providerLogo(id) {
+  return PROVIDER_LOGOS[id] || '';
+}
+
 function loadCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; }
   catch { return {}; }
@@ -286,11 +298,15 @@ function cardHtml(platform) {
   const staleHtml = stale && !failed ? `<div class="stale">尚未完成本次查询，显示上次成功数据。</div>` : '';
 
   const platformName = providerName(platform);
+  const logoSrc = providerLogo(platform);
+  const logoHtml = logoSrc
+    ? `<img class="card-logo" src="${esc(logoSrc)}" alt="" aria-hidden="true">`
+    : '';
   const refreshSpin = state.loadingPlatform === platform ? ' spinning' : '';
   const refreshDisabled = state.loadingPlatform ? ' disabled' : '';
   return `<article class="card" aria-label="${esc(platformName + '余额')}">
     <div class="card-head">
-      <div class="card-title"><span class="dot ${dotClass}" aria-hidden="true"></span>${esc(platformName)}</div>
+      <div class="card-title"><span class="dot ${dotClass}" aria-hidden="true"></span>${logoHtml}${esc(platformName)}</div>
       <div class="card-head-right">
         <div class="card-state">${esc(stateText)}</div>
         <button class="card-refresh${refreshSpin}" type="button" data-refresh="${platform}" title="刷新${esc(platformName)}余额" aria-label="刷新${esc(platformName)}余额"${refreshDisabled}>↻</button>

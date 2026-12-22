@@ -143,6 +143,7 @@ input::placeholder { color: #9aa1ab; }
 }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .card-title { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 650; color: var(--text); }
+.card-logo { width: 20px; height: 20px; border-radius: 5px; object-fit: contain; flex: 0 0 auto; }
 .card-head-right { display: flex; align-items: center; gap: 8px; }
 .card-state { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 7px; }
 .card-refresh {
@@ -271,10 +272,15 @@ body.mode-float .card { padding: 12px 14px; border-radius: 12px; background: rgb
 body.mode-float .meta-row { flex-wrap: wrap; row-gap: 2px; }
 body.mode-float .meta-value { text-align: left; }
 body.mode-float .balance-note { display: none; }
-body.mode-float .currency-badge { display: none; }
+body.mode-float .currency-badge { font-size: 11px; padding: 2px 6px; }
 body.mode-float .amount { font-size: 22px; }
 body.mode-float .breakdown { display: none; }
 body.mode-float .footer { display: none; }
+/* 悬浮窗只保留关键信息：平台标识、金额或额度、状态点与错误提示 */
+body.mode-float .meta { display: none; }
+body.mode-float .quota { display: none; }
+body.mode-float .card-state { display: none; }
+body.mode-float .card-logo { width: 18px; height: 18px; }
 body.mode-float .toast { bottom: 10px; }
 
 /* 悬浮窗窄屏排版修正：标题不折行、按钮不压缩、透明标签隐去 */

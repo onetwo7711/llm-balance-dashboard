@@ -28,9 +28,7 @@ MiniMax 卡片按密钥类型自动切换：订阅Key 走`/backend/account/token
 
 ## 安装
 
-当前交付为 Tauri 版，在`desktop/dist-tauri/`下取`大模型余额看板-1.0.0-arm64.dmg`（约2.5MB）或同名zip：dmg双击挂载后把应用拖入「应用程序」，zip解压后直接双击应用。应用为ad-hoc签名，首次启动若被Gatekeeper拦下，可在「系统设置→隐私与安全性」中放行。
-
-旧版 Electron 实现仍在`desktop/dist/`（约128MB），功能相同但体积大得多，仅供对照。
+在`desktop/dist-tauri/`下取`大模型余额看板-1.0.0-arm64.dmg`（约2.5MB）或同名zip：dmg双击挂载后把应用拖入「应用程序」，zip解压后直接双击应用。应用为ad-hoc签名，首次启动若被Gatekeeper拦下，可在「系统设置→隐私与安全性」中放行。
 
 ## 目录结构
 
@@ -46,11 +44,11 @@ src-tauri/               当前实现：Tauri 2 + Rust
   tests/core.rs          核心逻辑单元测试
   icons/                 应用图标
 public/                  页面：index.html、app.js、styles.css（前后端共用）
+  logos/                 四厂商标识图标
 server.js                旧版 Electron 用的本地服务（零第三方依赖，Node 18+）
-desktop/                 旧版 Electron 应用（Electron 45）
+desktop/                 旧版 Electron 源码（Electron 45），已不再构建
   main.js / preload.js   主进程与预加载桥
   build/                 应用图标源
-  dist/                  Electron 构建产物，不纳入版本库
 tools/md2html.py         说明文档渲染脚本
 output/                  说明文档与历次修订记录
 ```
@@ -66,14 +64,7 @@ cd src-tauri && cargo test --release    # 运行核心逻辑单元测试
 
 国内网络可在本仓库`.cargo/config.toml`配置 crates 镜像（该文件不纳入版本库）。
 
-旧版 Electron 依赖安装在本仓库之外进行，构建产物不纳入版本库：
-
-```bash
-cd desktop && npm start      # 启动应用开发模式
-cd desktop && npm run icon   # 重新生成应用图标
-cd desktop && npm run pack   # 生成免安装目录
-cd desktop && npm run dist   # 按当前平台打包
-```
+旧版 Electron 源码保留在`desktop/`与`server.js`，不再构建与维护。
 
 说明文档的重建流程：修改`output/`下某一轮修订的`stage1/final_draft.md`，运行`python3 tools/md2html.py`生成HTML，再用html-to-doc的`convert_doc.py`转换为docx，输出到`output/00-最终交付/`。
 
