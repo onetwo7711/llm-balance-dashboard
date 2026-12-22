@@ -77,6 +77,32 @@ function currencySymbol(currency) {
   return currency === 'USD' ? '$' : '¥';
 }
 
+function formatDuration(ms) {
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const minutes = Math.round(n / 60000);
+  if (minutes < 60) return `${minutes}分钟`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours}小时${minutes % 60 ? `${minutes % 60}分` : ''}`;
+  return `${Math.round(hours / 24)}天`;
+}
+
+// 套餐额度窗口：进度条＋已用百分比＋重置剩余时间
+function quotaWindowHtml(label, win) {
+  if (!win || win.usedPercent === null || win.usedPercent === undefined) return '';
+  const used = Math.max(0, Math.min(100, Number(win.usedPercent) || 0));
+  const unlimited = win.status === 3;
+  const exhausted = win.status === 2;
+  const reset = formatDuration(win.remainsTime);
+  const hint = unlimited ? '无此限制' : exhausted ? '已用尽，等待窗口刷新' : reset ? `${reset}后重置` : '';
+  return `<div class="quota-row">
+      <span class="quota-label">${esc(label)}</span>
+      <span class="quota-value">${unlimited ? '不限' : `已用 ${esc(used)}%`}</span>
+    </div>
+    <div class="quota-bar${exhausted ? ' is-exhausted' : ''}"><span class="quota-fill" style="width:${used}%"></span></div>
+    ${hint ? `<div class="quota-hint">${esc(hint)}</div>` : ''}`;
+}
+
 function formatTime(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -113,22 +139,26 @@ function cardHtml(platform) {
   const stale = Boolean(!fresh && cached);
   const error = failed ? current.error : null;
 
+  const quota = shown && shown.quota ? shown.quota : null;
+
   let dotClass = 'dot-idle';
   let stateText = '等待查询';
   if (state.loading && !shown) { dotClass = 'dot-loading'; stateText = '查询中'; }
   else if (fresh) {
     dotClass = fresh.available === false ? 'dot-mixed' : 'dot-ok';
-    stateText = fresh.available === false ? '余额不足' : '正常';
+    stateText = fresh.available === false ? (quota ? '额度用尽' : '余额不足') : '正常';
   } else if (failed) { dotClass = 'dot-bad'; stateText = '查询失败'; }
 
-  const amountHtml = shown
+  const amountHtml = quota
+    ? `<span class="amount amount-quota">套餐额度</span><span class="currency-badge">${esc(quota.pool || 'general')}</span>`
+    : shown
     ? `<span class="amount" title="精确值：${esc(shown.balance)}">${esc(currencySymbol(shown.currency))}${formatAmount(shown.balance)}</span>
        <span class="currency-badge">${esc(shown.currency || 'CNY')}</span>`
     : `<span class="amount amount-placeholder">— —</span><span class="currency-badge">待查询</span>`;
 
   let note = '';
   if (state.loading && !shown) note = '正在向平台查询余额…';
-  else if (fresh && fresh.available === false) note = '平台提示余额不足，API调用可能被拒绝，请及时充值。';
+  else if (fresh && fresh.available === false) note = quota ? '套餐额度已用尽，需等待窗口刷新、升级套餐或改用按量计费。' : '平台提示余额不足，API调用可能被拒绝，请及时充值。';
   else if (fresh) note = '数据来自平台实时接口。';
   else if (failed) note = '本次查询未成功，请查看下方错误提示。';
   else if (!shown) note = '点击「刷新余额」开始查询。';
@@ -145,6 +175,10 @@ function cardHtml(platform) {
   const breakdown = shown && shown.breakdown && shown.breakdown.length
     ? `<div class="breakdown">${shown.breakdown.map((row) => `
         <div class="breakdown-row"><span class="breakdown-label">${esc(row.label)}</span><span class="breakdown-value">${esc(currencySymbol(shown.currency))}${formatAmount(row.value)}</span></div>`).join('')}</div>`
+    : '';
+
+  const quotaHtml = quota
+    ? `<div class="quota">${quotaWindowHtml('5小时窗口', quota.interval)}${quotaWindowHtml('周窗口', quota.weekly)}</div>`
     : '';
 
   let alertHtml = '';
@@ -169,6 +203,7 @@ function cardHtml(platform) {
       </div>
     </div>
     <div class="amount-block">${amountHtml}</div>
+    ${quotaHtml}
     <div class="balance-note">${esc(note)}</div>
     <div class="meta">${metaRows.join('')}</div>
     ${breakdown}

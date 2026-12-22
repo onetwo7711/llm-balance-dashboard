@@ -85,6 +85,7 @@ const DEFAULTS = {
   minimax: {
     apiKey: '',
     endpoint: 'https://api.minimax.cn/v1/admin/balance',
+    quotaEndpoint: 'https://api.minimax.cn/backend/account/token_plan/remains_percent',
   },
   refreshSeconds: 300,
   view: { filter: 'all' },
@@ -458,22 +459,93 @@ async function queryMoonshot(cfg) {
   return { balance, currency: 'CNY', breakdown, available: Number(balance) > 0, source: 'Kimi余额接口' };
 }
 
+function intValue(value) {
+  if (value === null || value === undefined || value === '' || typeof value === 'boolean' || typeof value === 'object') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+// 百分比字符串，如 "8%" → 8
+function percentValue(value) {
+  if (value === null || value === undefined || typeof value === 'boolean' || typeof value === 'object') return null;
+  const text = String(value).trim().replace(/%$/, '');
+  if (!text) return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : null;
+}
+
+// 解析订阅套餐额度：5 小时窗口与周窗口的已用百分比、状态与重置时间
+function parseMinimaxQuota(data) {
+  if (!data || typeof data !== 'object') return { error: '接口未返回额度数据' };
+  const base = data.base_resp || {};
+  const code = base.status_code === undefined ? 0 : intValue(base.status_code);
+  if (code !== 0) {
+    return { error: `接口返回错误码${code}${base.status_msg ? `：${base.status_msg}` : ''}` };
+  }
+  const list = Array.isArray(data.model_remains) ? data.model_remains : [];
+  const item = list.find((row) => row && typeof row === 'object');
+  if (!item) return { error: '接口未返回额度数据' };
+  const pick = (usedKey, totalKey, statusKey, endKey, remainsKey) => ({
+    usedPercent: percentValue(item[usedKey]),
+    totalPercent: percentValue(item[totalKey]),
+    status: intValue(item[statusKey]),
+    endTime: intValue(item[endKey]),
+    remainsTime: intValue(item[remainsKey]),
+  });
+  const interval = pick('current_interval_used_percent', 'current_interval_total_percent', 'current_interval_status', 'end_time', 'remains_time');
+  const weekly = pick('current_weekly_used_percent', 'current_weekly_total_percent', 'current_weekly_status', 'weekly_end_time', 'weekly_remains_time');
+  if (interval.usedPercent === null && weekly.usedPercent === null) return { error: '接口未返回额度百分比' };
+  return { quota: { pool: item.model_name ? String(item.model_name) : 'general', interval, weekly } };
+}
+
 async function queryMinimax(cfg) {
   if (!cfg.apiKey) throw new ApiError('NOT_CONFIGURED');
+  const headers = { Authorization: `Bearer ${cfg.apiKey}` };
+
+  // 先按订阅 Key 查套餐额度，失败再按 Admin Key 查按量付费余额
+  let quotaFailure = '';
+  try {
+    const quotaResponse = await requestJson(cfg.quotaEndpoint || DEFAULTS.minimax.quotaEndpoint, headers);
+    if (!quotaResponse.ok) {
+      quotaFailure = `HTTP ${quotaResponse.status}`;
+    } else {
+      const parsed = parseMinimaxQuota(quotaResponse.data);
+      if (parsed.quota) {
+        const { interval, weekly } = parsed.quota;
+        const exhausted = [interval.status, weekly.status].some((status) => status === 2);
+        return {
+          kind: 'quota',
+          balance: null,
+          currency: 'CNY',
+          quota: parsed.quota,
+          breakdown: [],
+          available: !exhausted,
+          source: 'MiniMax 套餐额度接口',
+        };
+      }
+      quotaFailure = parsed.error || '接口未返回额度数据';
+    }
+  } catch (err) {
+    quotaFailure = err instanceof ApiError ? (err.detail || err.code) : String((err && err.message) || err);
+  }
+
   const url = cfg.endpoint || DEFAULTS.minimax.endpoint;
-  const response = await requestJson(url, { Authorization: `Bearer ${cfg.apiKey}` });
-  if (!response.ok) throw httpError(response.status, response.raw);
+  const response = await requestJson(url, headers);
+  if (!response.ok) {
+    const err = httpError(response.status, response.raw);
+    throw new ApiError(err.code, `${err.detail}；套餐额度接口：${quotaFailure}`);
+  }
   const data = response.data || {};
-  if (data.error) throw new ApiError('UNKNOWN', JSON.stringify(data.error).slice(0, 200));
+  if (data.error) throw new ApiError('UNKNOWN', `${JSON.stringify(data.error).slice(0, 200)}；套餐额度接口：${quotaFailure}`);
   const balance = numericValue(data.available_amount);
-  if (balance === null) throw new ApiError('NO_BALANCE');
+  if (balance === null) throw new ApiError('NO_BALANCE', `套餐额度接口：${quotaFailure}`);
   const breakdown = [];
   for (const [label, key] of [['现金余额', 'cash_balance'], ['代金券余额', 'voucher_balance'], ['透支额度', 'overdraft_limit'], ['欠款', 'owed_amount']]) {
     const value = numericValue(data[key]);
     if (value !== null) breakdown.push({ label, value });
   }
   const currency = /^(CNY|USD)$/i.test(data.currency || '') ? data.currency.toUpperCase() : 'CNY';
-  return { balance, currency, breakdown, available: Number(balance) > 0, source: 'MiniMax Admin余额接口' };
+  return { kind: 'balance', balance, currency, breakdown, available: Number(balance) > 0, source: 'MiniMax Admin余额接口' };
 }
 
 // 新增厂商只需在此登记一条记录：名称、默认值、设置字段与查询函数
@@ -512,10 +584,11 @@ const PROVIDERS = {
   },
   minimax: {
     name: 'MiniMax',
-    keyHint: '需使用Admin Key而非推理Key，且Admin API处于Beta定向开放，需联系销售开通。',
+    keyHint: '订阅Key（M Plan／Token Plan）查套餐额度百分比；Admin Key查按量付费余额金额，程序自动识别。',
     defaults: DEFAULTS.minimax,
     fields: [
       { key: 'endpoint', label: '余额接口地址', type: 'url', placeholder: 'https://api.minimax.cn/v1/admin/balance', required: true },
+      { key: 'quotaEndpoint', label: '套餐额度接口地址', type: 'url', placeholder: 'https://api.minimax.cn/backend/account/token_plan/remains_percent', advanced: true },
     ],
     query: queryMinimax,
     fallbackCurrency: () => 'CNY',
@@ -531,10 +604,12 @@ async function buildItem(platform, def, cfg) {
       platform,
       name: def.name,
       ok: true,
+      kind: result.kind || 'balance',
       balance: result.balance,
       currency: result.currency || fallbackCurrency,
       available: result.available,
       breakdown: result.breakdown || [],
+      quota: result.quota || null,
       source: result.source || '',
       updatedAt: new Date().toISOString(),
       latencyMs: Date.now() - started,
@@ -545,10 +620,12 @@ async function buildItem(platform, def, cfg) {
       platform,
       name: def.name,
       ok: false,
+      kind: 'balance',
       balance: null,
       currency: fallbackCurrency,
       available: null,
       breakdown: [],
+      quota: null,
       source: '',
       updatedAt: null,
       latencyMs: Date.now() - started,
