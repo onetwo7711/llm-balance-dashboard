@@ -47,6 +47,8 @@ const state = {
   config: null,
   filters: [],
   items: {},
+  usage: {},
+  usageLoading: {},
   lastGood: loadCache(),
   loading: false,
   loadingPlatform: null,
@@ -105,6 +107,80 @@ function openConsole(url) {
   }
 }
 
+// ---------------------------------------------------------------- 用量明细
+
+// 目前仅智谱与 DeepSeek 提供用量数据
+const USAGE_PROVIDERS = ['glm', 'deepseek'];
+
+function formatInt(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return esc(value);
+  return n.toLocaleString('zh-CN');
+}
+
+function usageChartHtml(series, field) {
+  if (!series || !series.length) return '';
+  const values = series.map((p) => Number(p[field]) || 0);
+  const max = Math.max(...values, 1);
+  const bars = series.map((p, i) => {
+    const v = values[i];
+    const h = v > 0 ? Math.max(4, Math.round((v / max) * 100)) : 2;
+    return `<span class="usage-bar${v > 0 ? '' : ' is-empty'}" style="height:${h}%" title="${esc(p.date)}：${formatInt(v)}"></span>`;
+  }).join('');
+  return `<div class="usage-chart" aria-hidden="true">${bars}</div>`;
+}
+
+function usageBlockHtml(usage) {
+  if (!usage) return '';
+  const title = '用量明细';
+  if (usage.error) {
+    return `<div class="usage"><div class="usage-title">${title}</div><div class="usage-msg">${esc(usage.error)}</div></div>`;
+  }
+  const s = usage.summary || {};
+  const rows = [];
+  if (s.totalCost) rows.push(['消费金额', `${esc(usage.currency || 'CNY')} ${esc(s.totalCost)}`]);
+  if (s.totalRequests) rows.push(['API 请求次数', formatInt(s.totalRequests)]);
+  if (s.totalTokens) rows.push(['Tokens', formatInt(s.totalTokens)]);
+  if (s.peakDailyTokens) rows.push(['单日峰值 Tokens', formatInt(s.peakDailyTokens)]);
+  if (s.cacheHitRate && Number(s.cacheHitRate) > 0) {
+    rows.push(['缓存命中率', `${(Number(s.cacheHitRate) * 100).toFixed(1)}%`]);
+  }
+  if (s.totalCredits && Number(s.totalCredits) > 0) rows.push(['消耗积分', esc(s.totalCredits)]);
+
+  const days = usage.rangeDays || 30;
+  if (!rows.length) {
+    return `<div class="usage"><div class="usage-title">${title}</div><div class="usage-msg">近 ${esc(days)} 天暂无用量记录</div></div>`;
+  }
+
+  const rowsHtml = rows.map(([label, value]) => `
+      <div class="usage-row"><span class="usage-label">${esc(label)}</span><span class="usage-value">${value}</span></div>`).join('');
+  const chart = usageChartHtml(usage.series, s.totalCost ? 'cost' : 'tokens');
+  const models = (usage.models || []).slice(0, 4).map((m) => `
+      <div class="usage-model"><span class="usage-model-name">${esc(m.model)}</span><span class="usage-model-value">${formatInt(m.tokens)} tokens${m.requests ? ` · ${formatInt(m.requests)} 次` : ''}</span></div>`).join('');
+
+  return `<div class="usage">
+      <div class="usage-title">${title} · 近 ${esc(days)} 天</div>
+      <div class="usage-rows">${rowsHtml}</div>
+      ${chart}
+      ${models ? `<div class="usage-models">${models}</div>` : ''}
+    </div>`;
+}
+
+async function loadUsage(platform) {
+  if (!USAGE_PROVIDERS.includes(platform)) return;
+  if (MODE === 'float' || !showDetailEnabled()) return;
+  state.usageLoading[platform] = true;
+  renderCards();
+  try {
+    state.usage[platform] = await api(`/api/usage?platform=${encodeURIComponent(platform)}&days=30`);
+  } catch (err) {
+    state.usage[platform] = { error: err && err.message ? err.message : '用量查询失败' };
+  } finally {
+    state.usageLoading[platform] = false;
+    renderCards();
+  }
+}
+
 function loadCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; }
   catch { return {}; }
@@ -137,6 +213,13 @@ async function api(url, options) {
       if (path === '/api/balance') {
         const only = new URLSearchParams(query || '').get('only');
         return await invoke('get_balances', { only });
+      }
+      if (path === '/api/usage') {
+        const params = new URLSearchParams(query || '');
+        return await invoke('get_usage', {
+          platform: params.get('platform') || '',
+          days: Number(params.get('days')) || 30,
+        });
       }
       throw new Error(`未知接口：${url}`);
     } catch (err) {
@@ -310,6 +393,13 @@ function cardHtml(platform) {
     ? `<div class="quota">${quotaWindowHtml('5小时窗口', quota.interval)}${quotaWindowHtml('周窗口', quota.weekly)}</div>`
     : '';
 
+  // 用量明细：仅主窗口、且开启详细信息时展示
+  const usageHtml = MODE !== 'float' && showDetail
+    ? (state.usageLoading[platform]
+        ? '<div class="usage"><div class="usage-title">用量明细</div><div class="usage-msg">正在查询…</div></div>'
+        : usageBlockHtml(state.usage[platform]))
+    : '';
+
   let alertHtml = '';
   if (error) {
     alertHtml = `<div class="alert">
@@ -345,6 +435,7 @@ function cardHtml(platform) {
     <div class="balance-note">${esc(note)}</div>
     ${showDetail ? `<div class="meta">${metaRows.join('')}</div>` : ''}
     ${breakdown}
+    ${usageHtml}
     ${alertHtml}
     ${staleHtml}
   </article>`;
@@ -427,6 +518,8 @@ async function refreshAll() {
     }
     saveCache();
     state.lastRefreshAt = data.serverTime;
+    // 详细信息开启时追加查询用量，不阻塞余额展示
+    for (const p of visibleIds()) loadUsage(p);
   } catch (err) {
     const message = err && err.message ? err.message : '未知错误';
     for (const p of providerIds()) {
@@ -534,7 +627,8 @@ function fieldHtml(id, field) {
   if (field.type === 'select') {
     return `${label}<select id="${inputId}">${field.options.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join('')}</select>`;
   }
-  return `${label}<input id="${inputId}" type="url" spellcheck="false" placeholder="${esc(field.placeholder || '')}">`;
+  const inputType = field.type === 'password' ? 'password' : 'url';
+  return `${label}<input id="${inputId}" type="${inputType}" spellcheck="false" autocomplete="off" placeholder="${esc(field.placeholder || '')}">`;
 }
 
 function renderSettingsForm() {
@@ -566,7 +660,17 @@ function fillForm(cfg) {
     }
     for (const field of provider.fields) {
       const el = $(`f-${id}-${field.key}`);
-      if (el) el.value = provider.values[field.key] ?? '';
+      if (!el) continue;
+      if (field.type === 'password') {
+        // 敏感字段只下发掩码：留空表示不修改
+        el.value = '';
+        const masked = provider.values[field.key];
+        el.placeholder = masked
+          ? `已配置（尾号${String(masked).slice(-4)}），留空表示不修改`
+          : (field.placeholder || '');
+      } else {
+        el.value = provider.values[field.key] ?? '';
+      }
     }
   }
   $('refreshSeconds').value = String(cfg.refreshSeconds);
@@ -598,6 +702,7 @@ function collectPayload() {
       if (!el) continue;
       const text = el.value.trim();
       if (field.required && !text) continue; // 必填项留空表示沿用原值
+      if (field.type === 'password' && !text) continue; // 敏感字段留空表示不修改
       part[field.key] = text;
     }
     const key = $(`key-${id}`);

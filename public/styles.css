@@ -191,6 +191,21 @@ body.mode-float .card-refresh { width: 20px; height: 20px; flex-basis: 20px; fon
 .quota-fill { display: block; height: 100%; border-radius: 999px; background: var(--green); }
 .quota-bar.is-exhausted .quota-fill { background: var(--red); }
 .quota-hint { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+.usage { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.usage-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.usage-msg { font-size: 12px; color: var(--muted); }
+.usage-rows { display: grid; gap: 5px; }
+.usage-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.usage-label { color: var(--muted); }
+.usage-value { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.usage-chart { display: flex; align-items: flex-end; gap: 2px; height: 44px; }
+.usage-bar { flex: 1 1 0; min-width: 2px; background: var(--green); border-radius: 2px 2px 0 0; opacity: .85; }
+.usage-bar:hover { opacity: 1; }
+.usage-bar.is-empty { background: var(--border); }
+.usage-models { display: grid; gap: 4px; }
+.usage-model { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.usage-model-name { color: var(--muted); overflow-wrap: anywhere; }
+.usage-model-value { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .alert {
   margin-top: 15px; padding: 11px 13px; border-radius: 10px;
   background: #fdf1f1; border: 1px solid #f2cfcf; border-left: 3px solid var(--red);

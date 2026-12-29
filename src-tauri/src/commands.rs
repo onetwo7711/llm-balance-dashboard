@@ -248,3 +248,20 @@ pub fn open_external(url: String) -> Result<(), String> {
         .map_err(|e| format!("无法打开浏览器：{e}"))?;
     Ok(())
 }
+
+/// 查询用量明细，与余额查询相互独立（目前仅智谱与 DeepSeek 支持）
+#[tauri::command]
+pub async fn get_usage(
+    app: AppHandle,
+    platform: String,
+    days: Option<i64>,
+) -> Result<Value, ErrorPayload> {
+    let client = app.state::<AppState>().client.clone();
+    let config = read_config();
+    let cfg = config.get(&platform).cloned().unwrap_or(Value::Null);
+    let range = days.unwrap_or(30).clamp(1, 366);
+    match balance_core::usage::query_usage(&client, &platform, &cfg, range).await {
+        Ok(result) => Ok(serde_json::to_value(result).unwrap_or(Value::Null)),
+        Err(err) => Err(error_payload(&err)),
+    }
+}

@@ -65,15 +65,26 @@ static GLM_FIELDS: &[FieldDef] = &[
     },
 ];
 
-static DEEPSEEK_FIELDS: &[FieldDef] = &[FieldDef {
-    key: "endpoint",
-    label: "余额接口地址",
-    field_type: "url",
-    placeholder: Some("https://api.deepseek.com/user/balance"),
-    required: true,
-    advanced: false,
-    options: &[],
-}];
+static DEEPSEEK_FIELDS: &[FieldDef] = &[
+    FieldDef {
+        key: "endpoint",
+        label: "余额接口地址",
+        field_type: "url",
+        placeholder: Some("https://api.deepseek.com/user/balance"),
+        required: true,
+        advanced: false,
+        options: &[],
+    },
+    FieldDef {
+        key: "userToken",
+        label: "用量查询userToken",
+        field_type: "password",
+        placeholder: Some("网页登录态，用于查询用量明细"),
+        required: false,
+        advanced: true,
+        options: &[],
+    },
+];
 
 static MOONSHOT_FIELDS: &[FieldDef] = &[FieldDef {
     key: "endpoint",
@@ -164,6 +175,7 @@ pub fn defaults(id: &str) -> Value {
         "deepseek" => json!({
             "apiKey": "",
             "endpoint": "https://api.deepseek.com/user/balance",
+            "userToken": "",
         }),
         "moonshot" => json!({
             "apiKey": "",
@@ -338,11 +350,17 @@ pub fn public_config(config: &Value) -> Value {
         let cfg = config.get(def.id);
         let mut values = Map::new();
         for field in def.fields {
-            let v = cfg
-                .and_then(|c| c.get(field.key))
-                .cloned()
-                .unwrap_or(Value::String(String::new()));
-            values.insert(field.key.to_string(), v);
+            let raw = cfg.and_then(|c| c.get(field.key));
+            let value = if field.field_type == "password" {
+                // 敏感字段只下发掩码，不回传明文
+                match raw.and_then(|v| v.as_str()) {
+                    Some(s) if !s.is_empty() => json!(mask_key(s)),
+                    _ => json!(""),
+                }
+            } else {
+                raw.cloned().unwrap_or(Value::String(String::new()))
+            };
+            values.insert(field.key.to_string(), value);
         }
         let api_key = cfg
             .and_then(|c| c.get("apiKey"))
