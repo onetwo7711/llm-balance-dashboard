@@ -211,25 +211,6 @@ fn 下发配置包含控制台网址与详情开关() {
 }
 
 #[test]
-fn userToken等敏感字段只下发掩码() {
-    let mut config = 基础配置();
-    config["deepseek"]["userToken"] = json!("eyJhbGciOiJIUzI1NiJ9.secret-value-9876");
-
-    let public = public_config(&config);
-    let text = serde_json::to_string(&public).unwrap();
-    assert!(!text.contains("secret-value-9876"), "userToken 明文不得下发");
-    assert!(text.contains("••••9876"), "应下发掩码尾号");
-
-    // 字段定义里应标记为 password，前端据此用密码框并留空表示不修改
-    let fields = public["providers"]["deepseek"]["fields"].as_array().unwrap();
-    let token_field = fields
-        .iter()
-        .find(|f| f["key"] == json!("userToken"))
-        .expect("应包含 userToken 字段");
-    assert_eq!(token_field["type"], json!("password"));
-}
-
-#[test]
 fn 详情开关可关闭且不影响筛选() {
     let next = apply_config_patch(&基础配置(), &json!({ "view": { "showDetail": false } }))
         .expect("应通过校验");

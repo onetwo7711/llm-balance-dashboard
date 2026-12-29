@@ -1,10 +1,7 @@
 //! 用量明细查询：与余额接口相互独立，按需调用。
 //!
-//! 目前仅智谱与 DeepSeek 可获取用量数据：
-//! - 智谱：官方接口，普通 API Key 即可（鉴权头不加 Bearer）
-//! - DeepSeek：平台私有 Web 接口，需网页登录态 userToken
+//! 目前仅智谱提供用量数据（官方接口，普通 API Key 即可，鉴权头不加 Bearer）。
 
-pub mod deepseek;
 pub mod glm;
 
 use serde::Serialize;
@@ -67,7 +64,6 @@ pub async fn query_usage(
 ) -> Result<UsageResult, ApiError> {
     match id {
         "glm" => glm::query(client, cfg, range_days).await,
-        "deepseek" => deepseek::query(client, cfg, range_days).await,
         _ => Err(ApiError::new(
             crate::error::ErrorCode::Unknown,
             format!("{id} 暂不支持用量查询"),

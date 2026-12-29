@@ -109,8 +109,8 @@ function openConsole(url) {
 
 // ---------------------------------------------------------------- 用量明细
 
-// 目前仅智谱与 DeepSeek 提供用量数据
-const USAGE_PROVIDERS = ['glm', 'deepseek'];
+// 目前仅智谱提供用量数据
+const USAGE_PROVIDERS = ['glm'];
 
 function formatInt(value) {
   const n = Number(value);
@@ -627,10 +627,8 @@ function fieldHtml(id, field) {
   if (field.type === 'select') {
     return `${label}<select id="${inputId}">${field.options.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join('')}</select>`;
   }
-  const inputType = field.type === 'password' ? 'password' : 'url';
-  return `${label}<input id="${inputId}" type="${inputType}" spellcheck="false" autocomplete="off" placeholder="${esc(field.placeholder || '')}">`;
+  return `${label}<input id="${inputId}" type="url" spellcheck="false" placeholder="${esc(field.placeholder || '')}">`;
 }
-
 function renderSettingsForm() {
   const box = $('providerForms');
   if (!box || !state.config) return;
@@ -660,17 +658,7 @@ function fillForm(cfg) {
     }
     for (const field of provider.fields) {
       const el = $(`f-${id}-${field.key}`);
-      if (!el) continue;
-      if (field.type === 'password') {
-        // 敏感字段只下发掩码：留空表示不修改
-        el.value = '';
-        const masked = provider.values[field.key];
-        el.placeholder = masked
-          ? `已配置（尾号${String(masked).slice(-4)}），留空表示不修改`
-          : (field.placeholder || '');
-      } else {
-        el.value = provider.values[field.key] ?? '';
-      }
+      if (el) el.value = provider.values[field.key] ?? '';
     }
   }
   $('refreshSeconds').value = String(cfg.refreshSeconds);
@@ -702,7 +690,6 @@ function collectPayload() {
       if (!el) continue;
       const text = el.value.trim();
       if (field.required && !text) continue; // 必填项留空表示沿用原值
-      if (field.type === 'password' && !text) continue; // 敏感字段留空表示不修改
       part[field.key] = text;
     }
     const key = $(`key-${id}`);
