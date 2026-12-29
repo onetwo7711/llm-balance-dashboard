@@ -586,6 +586,19 @@ function renderTabs() {
     buttons.push(`<button class="provider-tab${active ? ' is-active' : ''}" type="button" aria-pressed="${active}" data-filter="${esc(id)}">${esc(providerName(id))}</button>`);
   }
   box.innerHTML = buttons.join('');
+  renderSubtitle();
+}
+
+// 副标题的厂商顺序始终跟随筛选按钮，避免两处不一致
+function renderSubtitle() {
+  const el = document.querySelector('.subtitle');
+  if (!el || !state.config) return;
+  const names = providerIds().map((id) => providerName(id)).filter(Boolean);
+  if (!names.length) return;
+  const list = names.length > 1
+    ? `${names.slice(0, -1).join('、')}与${names[names.length - 1]}`
+    : names[0];
+  el.textContent = `${list}账户余额，一屏掌握`;
 }
 
 /** 设定展示范围（可多选）：立即生效、写入配置记忆，并通知其他窗口（悬浮窗同步）。 */
